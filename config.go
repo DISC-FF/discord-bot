@@ -40,7 +40,6 @@ type (
 )
 
 var k = koanf.New(".")
-
 var config Config
 
 func setUpConfig() {
