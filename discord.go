@@ -1,0 +1,63 @@
+package main
+
+import (
+	"github.com/bwmarrin/discordgo"
+)
+
+var session *discordgo.Session
+var handlers []interface{}
+
+func setUpBot() {
+	discordgo.Logger = func(msgL, caller int, format string, a ...interface{}) {
+		switch msgL {
+		case discordgo.LogError:
+			logger.Errorf(format, a)
+		case discordgo.LogWarning:
+			logger.Warnf(format, a)
+		case discordgo.LogInformational:
+			logger.Infof(format, a)
+		case discordgo.LogDebug:
+			logger.Debugf(format, a)
+		}
+	}
+
+	var err error
+	if session, err = discordgo.New("Bot " + config.Bot.Token); err != nil {
+		logger.Fatalw("failed to create bot session",
+			"error", err,
+		)
+	}
+
+	handlers = append(handlers, func(s *discordgo.Session, _ *discordgo.Ready) {
+		if err := s.UpdateStatusComplex(discordgo.UpdateStatusData{
+			Status: "dnd",
+			Activities: []*discordgo.Activity{{
+				Name: "for cuties :3",
+				Type: 3, // Watching
+			}},
+		}); err != nil {
+			logger.Errorw("failed to update bot status",
+				"error", err,
+			)
+		}
+	})
+	for _, handler := range handlers {
+		session.AddHandler(handler)
+	}
+
+	if err := session.Open(); err != nil {
+		logger.Fatalw("failed to open bot connection",
+			"error", err,
+		)
+	}
+
+	logger.Info("bot is now running")
+}
+
+func closeBot() {
+	if err := session.Close(); err != nil {
+		logger.Fatalw("failed to close bot session",
+			"error", err,
+		)
+	}
+}

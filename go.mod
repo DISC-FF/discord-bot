@@ -1,0 +1,11 @@
+module github.com/r4g3baby/discffbot
+
+go 1.16
+
+require (
+	github.com/bwmarrin/discordgo v0.23.2
+	github.com/knadh/koanf v1.1.0
+	go.uber.org/zap v1.17.0
+	google.golang.org/api v0.48.0
+	gopkg.in/natefinch/lumberjack.v2 v2.0.0
+)
