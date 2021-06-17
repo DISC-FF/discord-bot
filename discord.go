@@ -77,7 +77,7 @@ func setRandomStatus() {
 	if err := session.UpdateStatusComplex(discordgo.UpdateStatusData{
 		Status: "dnd",
 		Activities: []*discordgo.Activity{{
-			Name: status[rand.Intn(len(status)-1)],
+			Name: status[rand.Intn(len(status))],
 			Type: 3, // Watching
 		}},
 	}); err != nil {
