@@ -1,4 +1,4 @@
-module github.com/r4g3baby/discffbot
+module github.com/DISC-FF/discord-bot
 
 go 1.16
 
