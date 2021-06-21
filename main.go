@@ -1,10 +1,14 @@
 package main
 
 import (
+	"github.com/go-co-op/gocron"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 )
+
+var scheduler = gocron.NewScheduler(time.UTC)
 
 func main() {
 	setUpConfig()
@@ -13,6 +17,8 @@ func main() {
 	setUpBot()
 	setUpYoutube()
 
+	scheduler.StartAsync()
+
 	shutdownSignal := make(chan os.Signal, 1)
 	signal.Notify(shutdownSignal, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP, os.Interrupt)
 	sig := <-shutdownSignal
@@ -20,6 +26,6 @@ func main() {
 	logger.Debugw("received shutdown signal",
 		"signal", sig,
 	)
-	closeYoutube()
+	scheduler.Stop()
 	closeBot()
 }

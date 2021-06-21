@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-var botClose = make(chan struct{})
 var session *discordgo.Session
 var handlers []interface{}
 
@@ -33,18 +32,11 @@ func setUpBot() {
 
 	handlers = append(handlers, func(s *discordgo.Session, _ *discordgo.Ready) {
 		setRandomStatus()
-		go func() {
-			ticker := time.NewTicker(30 * time.Minute)
-			for {
-				select {
-				case <-ticker.C:
-					setRandomStatus()
-				case <-botClose:
-					ticker.Stop()
-					return
-				}
-			}
-		}()
+		if _, err := scheduler.Every("30m").Do(setRandomStatus); err != nil {
+			logger.Errorw("failed to create status update job",
+				"error", err,
+			)
+		}
 	})
 	for _, handler := range handlers {
 		session.AddHandler(handler)
@@ -60,7 +52,6 @@ func setUpBot() {
 }
 
 func closeBot() {
-	close(botClose)
 	if err := session.Close(); err != nil {
 		logger.Fatalw("failed to close bot session",
 			"error", err,
