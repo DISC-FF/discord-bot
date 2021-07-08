@@ -30,20 +30,18 @@ func setUpBot() {
 		)
 	}
 
-	handlers = append(handlers, func(s *discordgo.Session, _ *discordgo.Ready) {
-		setRandomStatus()
-		if _, err := scheduler.Every("30m").Do(setRandomStatus); err != nil {
-			logger.Errorw("failed to create status update job",
-				"error", err,
-			)
-		}
-	})
 	for _, handler := range handlers {
 		session.AddHandler(handler)
 	}
 
 	if err := session.Open(); err != nil {
 		logger.Fatalw("failed to open bot connection",
+			"error", err,
+		)
+	}
+
+	if _, err := scheduler.Every("30m").Do(setRandomStatus); err != nil {
+		logger.Errorw("failed to create status update job",
 			"error", err,
 		)
 	}
