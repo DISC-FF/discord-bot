@@ -8,7 +8,7 @@ func init() {
 	var running = false
 	handlers = append(handlers, func(s *discordgo.Session, _ *discordgo.Ready) {
 		if !running {
-			if _, err := scheduler.Every("12h").Do(func() {
+			if _, err := scheduler.Cron("0 */12 * * *").WaitForSchedule().Do(func() {
 				if channel, err := s.UserChannelCreate("363803980800983044"); err != nil { // iDesolate
 					logger.Errorw("failed to get obama user channel",
 						"error", err,
