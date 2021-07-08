@@ -29,7 +29,7 @@ func setUpYoutube() {
 		)
 	}
 
-	if _, err := scheduler.Every("5m").Do(func() {
+	if _, err := scheduler.Cron("*/5 * * * *").WaitForSchedule().Do(func() {
 		logger.Debugw("looking for new content creators videos",
 			"lastCheck", lastCheck,
 		)
