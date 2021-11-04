@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/Narasimha1997/ratelimiter"
 	"github.com/go-co-op/gocron"
 	"os"
 	"os/signal"
@@ -9,6 +10,7 @@ import (
 )
 
 var scheduler = gocron.NewScheduler(time.UTC)
+var limiter = ratelimiter.NewAttributeBasedLimiter(true)
 
 func main() {
 	setUpConfig()

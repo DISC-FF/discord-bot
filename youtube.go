@@ -29,12 +29,14 @@ func setUpYoutube() {
 		)
 	}
 
-	if _, err := scheduler.Cron("*/5 * * * *").WaitForSchedule().Do(func() {
+	if _, err := scheduler.Cron("*/5 * * * *").Do(func() {
 		logger.Debugw("looking for new content creators videos",
 			"lastCheck", lastCheck,
 		)
 
 		for _, playlist := range config.Bot.Youtube.Playlists {
+			limiter.HasOrCreateKey(playlist, 2, time.Hour*24)
+
 			if do, err := service.PlaylistItems.List([]string{
 				"contentDetails", "id", "snippet", "status",
 			}).PlaylistId(playlist).MaxResults(5).Do(); err != nil {
@@ -61,6 +63,12 @@ func setUpYoutube() {
 									"description", video.Snippet.Description,
 									"date", video.Snippet.PublishedAt,
 								)
+
+								if allow, _ := limiter.ShouldAllow(playlist, 1); !allow {
+									logger.Infow("video hit the rate limit",
+										"channel", video.Snippet.ChannelTitle,
+										"title", video.Snippet.Title)
+								}
 
 								for _, channel := range config.Bot.YoutubeChannels {
 									link := "https://youtu.be/" + video.Snippet.ResourceId.VideoId
