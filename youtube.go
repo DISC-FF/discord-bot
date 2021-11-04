@@ -60,23 +60,24 @@ func setUpYoutube() {
 								logger.Infow("found new content creator video",
 									"channel", video.Snippet.ChannelTitle,
 									"title", video.Snippet.Title,
-									"description", video.Snippet.Description,
 									"date", video.Snippet.PublishedAt,
 								)
 
 								if allow, _ := limiter.ShouldAllow(playlist, 1); !allow {
 									logger.Infow("video hit the rate limit",
 										"channel", video.Snippet.ChannelTitle,
-										"title", video.Snippet.Title)
-								}
-
-								for _, channel := range config.Bot.YoutubeChannels {
-									link := "https://youtu.be/" + video.Snippet.ResourceId.VideoId
-									msg := "New video from ``" + video.Snippet.ChannelTitle + "`` " + link
-									if _, err := session.ChannelMessageSend(channel, msg); err != nil {
-										logger.Errorw("failed to send message",
-											"error", err,
-										)
+										"title", video.Snippet.Title,
+										"date", video.Snippet.PublishedAt,
+									)
+								} else {
+									for _, channel := range config.Bot.YoutubeChannels {
+										link := "https://youtu.be/" + video.Snippet.ResourceId.VideoId
+										msg := "New video from ``" + video.Snippet.ChannelTitle + "`` " + link
+										if _, err := session.ChannelMessageSend(channel, msg); err != nil {
+											logger.Errorw("failed to send message",
+												"error", err,
+											)
+										}
 									}
 								}
 
