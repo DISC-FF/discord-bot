@@ -35,7 +35,7 @@ func setUpYoutube() {
 		)
 
 		for _, playlist := range config.Bot.Youtube.Playlists {
-			limiter.HasOrCreateKey(playlist, 2, time.Hour*24)
+			limiter.HasOrCreateKey("yt-"+playlist, 1, time.Hour*12)
 
 			if do, err := service.PlaylistItems.List([]string{
 				"contentDetails", "id", "snippet", "status",
