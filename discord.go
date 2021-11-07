@@ -1,76 +1,70 @@
-package main
+package discffbot
 
 import (
+	"github.com/DISC-FF/discord-bot/config"
+	"github.com/Narasimha1997/ratelimiter"
 	"github.com/bwmarrin/discordgo"
-	"math/rand"
+	"github.com/go-co-op/gocron"
 	"time"
 )
+
+var Scheduler = gocron.NewScheduler(time.UTC)
+var limiter = ratelimiter.NewAttributeBasedLimiter(true)
 
 var session *discordgo.Session
 var handlers []interface{}
 
-func setUpBot() {
+func SetUpBot() {
 	discordgo.Logger = func(msgL, caller int, format string, a ...interface{}) {
 		switch msgL {
 		case discordgo.LogError:
-			logger.Errorf(format, a)
+			Logger.Errorf(format, a)
 		case discordgo.LogWarning:
-			logger.Warnf(format, a)
+			Logger.Warnf(format, a)
 		case discordgo.LogInformational:
-			logger.Infof(format, a)
+			Logger.Infof(format, a)
 		case discordgo.LogDebug:
-			logger.Debugf(format, a)
+			Logger.Debugf(format, a)
 		}
 	}
 
 	var err error
-	if session, err = discordgo.New("Bot " + config.Bot.Token); err != nil {
-		logger.Fatalw("failed to create bot session",
+	if session, err = discordgo.New("Bot " + config.Config.Bot.Token); err != nil {
+		Logger.Fatalw("failed to create bot session",
 			"error", err,
 		)
 	}
+
+	handlers = append(handlers, func(s *discordgo.Session, msg *discordgo.MessageCreate) {
+		if err := s.UpdateStatusComplex(discordgo.UpdateStatusData{
+			Status: "dnd",
+			Activities: []*discordgo.Activity{{
+				Name: "you sleeping (・－・)",
+				Type: 3, // Watching
+			}},
+		}); err != nil {
+			Logger.Errorw("failed to update bot status",
+				"error", err,
+			)
+		}
+	})
 
 	for _, handler := range handlers {
 		session.AddHandler(handler)
 	}
 
 	if err := session.Open(); err != nil {
-		logger.Fatalw("failed to open bot connection",
+		Logger.Fatalw("failed to open bot connection",
 			"error", err,
 		)
 	}
 
-	if _, err := scheduler.Every("30m").Do(setRandomStatus); err != nil {
-		logger.Errorw("failed to create status update job",
-			"error", err,
-		)
-	}
-
-	logger.Info("bot is now running")
+	Logger.Info("bot is now running")
 }
 
-func closeBot() {
+func CloseBot() {
 	if err := session.Close(); err != nil {
-		logger.Fatalw("failed to close bot session",
-			"error", err,
-		)
-	}
-}
-
-var status = []string{
-	"for cuties :3", "you sleeping (・－・)",
-}
-
-func setRandomStatus() {
-	rand.Seed(time.Now().UnixNano())
-	if err := session.UpdateStatusComplex(discordgo.UpdateStatusData{
-		Status: "dnd",
-		Activities: []*discordgo.Activity{{
-			Name: status[rand.Intn(len(status))],
-			Type: 3, // Watching
-		}},
-	}); err != nil {
-		logger.Errorw("failed to update bot status",
+		Logger.Fatalw("failed to close bot session",
 			"error", err,
 		)
 	}

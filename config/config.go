@@ -1,4 +1,4 @@
-package main
+package config
 
 import (
 	"fmt"
@@ -9,26 +9,30 @@ import (
 )
 
 type (
-	Config struct {
-		Debug  bool
-		Bot    Bot
-		Logger Logger
+	config struct {
+		Debug    bool
+		Bot      bot
+		Database database
+		Logger   logger
 	}
 
-	Bot struct {
-		Token           string
-		EmojiChannels   []string
-		YoutubeChannels []string
-		Youtube         Youtube
+	bot struct {
+		Token         string
+		EmojiChannels []string
+		Creators      creators
 	}
 
-	Youtube struct {
-		ApiKey         string
-		Playlists      []string
-		SearchCriteria []string
+	creators struct {
+		YouTubeApiKey    string
+		SearchCriteria   []string
+		AnnounceChannels []string
 	}
 
-	Logger struct {
+	database struct {
+		Dsn string
+	}
+
+	logger struct {
 		Enabled    bool
 		Filename   string
 		MaxSize    int
@@ -40,10 +44,10 @@ type (
 )
 
 var k = koanf.New(".")
-var config Config
+var Config config
 
-func setUpConfig() {
-	if err := k.Load(structs.Provider(Config{}, "koanf"), nil); err != nil {
+func init() {
+	if err := k.Load(structs.Provider(config{}, "koanf"), nil); err != nil {
 		panic(fmt.Errorf("error loading default config: %w", err))
 	}
 
@@ -51,7 +55,7 @@ func setUpConfig() {
 		panic(fmt.Errorf("error loading config: %w", err))
 	}
 
-	if err := k.Unmarshal("", &config); err != nil {
+	if err := k.Unmarshal("", &Config); err != nil {
 		panic(fmt.Errorf("error unmarshaling config: %w", err))
 	}
 }

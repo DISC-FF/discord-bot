@@ -1,18 +1,19 @@
-package main
+package discffbot
 
 import (
+	"github.com/DISC-FF/discord-bot/config"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"gopkg.in/natefinch/lumberjack.v2"
 	"os"
 )
 
-var logger *zap.SugaredLogger
+var Logger *zap.SugaredLogger
 
-func setUpLogger() {
+func init() {
 	var zapConfig = zap.NewProductionEncoderConfig()
 	var level = zap.InfoLevel
-	if config.Debug {
+	if config.Config.Debug {
 		level = zap.DebugLevel
 	}
 
@@ -22,19 +23,19 @@ func setUpLogger() {
 	consoleEncoder := zapcore.NewConsoleEncoder(zapConfig)
 
 	var core zapcore.Core
-	if config.Logger.Enabled {
+	if config.Config.Logger.Enabled {
 		zapConfig.EncodeTime = zapcore.EpochNanosTimeEncoder
 		zapConfig.EncodeLevel = zapcore.LowercaseLevelEncoder
 		fileEncoder := zapcore.NewJSONEncoder(zapConfig)
 
 		core = zapcore.NewTee(
 			zapcore.NewCore(fileEncoder, zapcore.AddSync(&lumberjack.Logger{
-				Filename:   config.Logger.Filename,
-				MaxSize:    config.Logger.MaxSize,
-				MaxAge:     config.Logger.MaxAge,
-				MaxBackups: config.Logger.MaxBackups,
-				LocalTime:  config.Logger.LocalTime,
-				Compress:   config.Logger.Compress,
+				Filename:   config.Config.Logger.Filename,
+				MaxSize:    config.Config.Logger.MaxSize,
+				MaxAge:     config.Config.Logger.MaxAge,
+				MaxBackups: config.Config.Logger.MaxBackups,
+				LocalTime:  config.Config.Logger.LocalTime,
+				Compress:   config.Config.Logger.Compress,
 			}), level),
 			zapcore.NewCore(consoleEncoder, zapcore.AddSync(os.Stderr), level),
 		)
@@ -42,5 +43,5 @@ func setUpLogger() {
 		core = zapcore.NewCore(consoleEncoder, zapcore.AddSync(os.Stderr), level)
 	}
 
-	logger = zap.New(core).Sugar()
+	Logger = zap.New(core).Sugar()
 }

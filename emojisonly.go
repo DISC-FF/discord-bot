@@ -1,6 +1,7 @@
-package main
+package discffbot
 
 import (
+	"github.com/DISC-FF/discord-bot/config"
 	"github.com/bwmarrin/discordgo"
 	"regexp"
 )
@@ -11,7 +12,7 @@ func init() {
 	handlers = append(handlers, func(s *discordgo.Session, msg *discordgo.MessageCreate) {
 		if isEmojiChannel(msg.ChannelID) && !emojiPattern.MatchString(msg.Content) {
 			if err := s.ChannelMessageDelete(msg.ChannelID, msg.ID); err != nil {
-				logger.Errorw("failed to delete message",
+				Logger.Errorw("failed to delete message",
 					"error", err,
 				)
 			}
@@ -21,7 +22,7 @@ func init() {
 	handlers = append(handlers, func(s *discordgo.Session, msg *discordgo.MessageUpdate) {
 		if isEmojiChannel(msg.ChannelID) && !emojiPattern.MatchString(msg.Content) {
 			if err := s.ChannelMessageDelete(msg.ChannelID, msg.ID); err != nil {
-				logger.Errorw("failed to delete message",
+				Logger.Errorw("failed to delete message",
 					"error", err,
 				)
 			}
@@ -30,7 +31,7 @@ func init() {
 }
 
 func isEmojiChannel(channel string) bool {
-	for _, c := range config.Bot.EmojiChannels {
+	for _, c := range config.Config.Bot.EmojiChannels {
 		if c == channel {
 			return true
 		}
