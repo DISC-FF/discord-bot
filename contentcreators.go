@@ -10,6 +10,7 @@ import (
 	"google.golang.org/api/option"
 	"google.golang.org/api/youtube/v3"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -26,34 +27,70 @@ func init() {
 	}
 
 	handlers = append(handlers, func(s *discordgo.Session, msg *discordgo.MessageCreate) {
-		if msg.Author.ID == "154640091044773888" && strings.EqualFold(msg.Content, "!creators dump") {
-			var creators []database.ContentCreator
-			if db := database.DB.Find(&creators); db.Error != nil {
-				Logger.Errorw("failed to query database for content creators",
-					"error", db.Error,
-				)
+		args := strings.Split(msg.Content, " ")
+		if isAdmin(msg.Author.ID) && strings.EqualFold(args[0], "!creators") {
+			if len(args) <= 1 {
+				if _, err := s.ChannelMessageSendReply(msg.ChannelID, "Invalid length", msg.MessageReference); err != nil {
+					Logger.Errorw("failed to send message",
+						"error", err,
+					)
+				}
 				return
 			}
 
-			b, err := json.MarshalIndent(creators, "", "  ")
-			if err != nil {
-				Logger.Errorw("failed to marshal content creators",
-					"error", err,
-				)
-				return
-			}
+			if strings.EqualFold(args[1], "dump") {
+				var creators []database.ContentCreator
+				if db := database.DB.Find(&creators); db.Error != nil {
+					Logger.Errorw("failed to query database for content creators",
+						"error", db.Error,
+					)
+					return
+				}
 
-			if _, err := s.ChannelMessageSendComplex(msg.ChannelID, &discordgo.MessageSend{
-				Content: "List of content creators",
-				Files: []*discordgo.File{{
-					Name:        "content_creators.json",
-					ContentType: "application/json",
-					Reader:      bytes.NewReader(b),
-				}},
-			}); err != nil {
-				Logger.Errorw("failed to send message",
-					"error", err,
-				)
+				b, err := json.MarshalIndent(creators, "", "  ")
+				if err != nil {
+					Logger.Errorw("failed to marshal content creators",
+						"error", err,
+					)
+					return
+				}
+
+				if _, err := s.ChannelMessageSendComplex(msg.ChannelID, &discordgo.MessageSend{
+					Content: "Content creators dump:",
+					Files: []*discordgo.File{{
+						Name:        "content_creators.json",
+						ContentType: "application/json",
+						Reader:      bytes.NewReader(b),
+					}},
+				}); err != nil {
+					Logger.Errorw("failed to send message",
+						"error", err,
+					)
+				}
+			} else if strings.EqualFold(args[1], "list") {
+				var creators []database.ContentCreator
+				if db := database.DB.Find(&creators); db.Error != nil {
+					Logger.Errorw("failed to query database for content creators",
+						"error", db.Error,
+					)
+					return
+				}
+
+				var content = msg.Author.Mention() + " - List of content creators:"
+				for _, creator := range creators {
+					creatorID := strconv.FormatUint(uint64(creator.ID), 10)
+					mention := "<@" + strconv.FormatUint(creator.UserID, 10) + ">"
+					content += "\n" + creatorID + ". " + mention + " <https://youtube.com/channel/" + creator.ChannelID + ">"
+				}
+
+				if _, err := s.ChannelMessageSendComplex(msg.ChannelID, &discordgo.MessageSend{
+					Content:         content,
+					AllowedMentions: &discordgo.MessageAllowedMentions{Users: []string{}},
+				}); err != nil {
+					Logger.Errorw("failed to send message",
+						"error", err,
+					)
+				}
 			}
 		}
 	})

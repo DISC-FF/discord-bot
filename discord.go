@@ -35,7 +35,7 @@ func SetUpBot() {
 		)
 	}
 
-	handlers = append(handlers, func(s *discordgo.Session, msg *discordgo.MessageCreate) {
+	session.AddHandler(func(s *discordgo.Session, msg *discordgo.MessageCreate) {
 		if err := s.UpdateStatusComplex(discordgo.UpdateStatusData{
 			Status: "dnd",
 			Activities: []*discordgo.Activity{{
@@ -68,4 +68,13 @@ func CloseBot() {
 			"error", err,
 		)
 	}
+}
+
+func isAdmin(userID string) bool {
+	for _, a := range config.Config.Bot.Admins {
+		if a == userID {
+			return true
+		}
+	}
+	return false
 }

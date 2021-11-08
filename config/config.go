@@ -18,14 +18,15 @@ type (
 
 	bot struct {
 		Token         string
+		Admins        []string
 		EmojiChannels []string
 		Creators      creators
 	}
 
 	creators struct {
 		YouTubeApiKey    string
-		SearchCriteria   []string
 		AnnounceChannels []string
+		SearchCriteria   []string
 	}
 
 	database struct {
