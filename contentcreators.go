@@ -108,14 +108,14 @@ func SetUpContentCreators() {
 								Logger.Infow("found new content creator video",
 									"channel", video.Snippet.ChannelTitle,
 									"title", video.Snippet.Title,
-									"date", video.Snippet.PublishedAt,
+									"publishedAt", video.Snippet.PublishedAt,
 								)
 
 								if allow, _ := limiter.ShouldAllow("yt-"+creator.ChannelID, 1); !allow {
 									Logger.Infow("video hit the rate limit",
 										"channel", video.Snippet.ChannelTitle,
 										"title", video.Snippet.Title,
-										"date", video.Snippet.PublishedAt,
+										"publishedAt", video.Snippet.PublishedAt,
 									)
 								} else {
 									for _, channelID := range config.Config.Bot.Creators.AnnounceChannels {
