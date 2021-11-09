@@ -29,8 +29,13 @@ func init() {
 	handlers = append(handlers, func(s *discordgo.Session, msg *discordgo.MessageCreate) {
 		args := strings.Split(msg.Content, " ")
 		if isAdmin(msg.Author.ID) && strings.EqualFold(args[0], "!creators") {
+			messageRef := &discordgo.MessageReference{
+				MessageID: msg.ID,
+				ChannelID: msg.ChannelID,
+				GuildID:   msg.GuildID,
+			}
 			if len(args) <= 1 {
-				if _, err := s.ChannelMessageSendReply(msg.ChannelID, "Invalid length", msg.MessageReference); err != nil {
+				if _, err := s.ChannelMessageSendReply(msg.ChannelID, "Invalid command arguments.", messageRef); err != nil {
 					Logger.Errorw("failed to send message",
 						"error", err,
 					)
@@ -56,7 +61,8 @@ func init() {
 				}
 
 				if _, err := s.ChannelMessageSendComplex(msg.ChannelID, &discordgo.MessageSend{
-					Content: "Content creators dump:",
+					Content:   "Content creators dump:",
+					Reference: messageRef,
 					Files: []*discordgo.File{{
 						Name:        "content_creators.json",
 						ContentType: "application/json",
@@ -84,8 +90,11 @@ func init() {
 				}
 
 				if _, err := s.ChannelMessageSendComplex(msg.ChannelID, &discordgo.MessageSend{
-					Content:         content,
-					AllowedMentions: &discordgo.MessageAllowedMentions{Users: []string{}},
+					Content:   content,
+					Reference: messageRef,
+					AllowedMentions: &discordgo.MessageAllowedMentions{
+						Users: []string{msg.Author.ID},
+					},
 				}); err != nil {
 					Logger.Errorw("failed to send message",
 						"error", err,
