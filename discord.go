@@ -35,7 +35,7 @@ func SetUpBot() {
 		)
 	}
 
-	session.AddHandler(func(s *discordgo.Session, msg *discordgo.MessageCreate) {
+	session.AddHandler(func(s *discordgo.Session, _ *discordgo.Ready) {
 		if err := s.UpdateStatusComplex(discordgo.UpdateStatusData{
 			Status: "dnd",
 			Activities: []*discordgo.Activity{{
