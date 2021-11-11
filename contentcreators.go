@@ -26,7 +26,7 @@ func init() {
 		lastCheck = time.Now()
 	}
 
-	handlers = append(handlers, func(s *discordgo.Session, msg *discordgo.MessageCreate) {
+	handlers = append(handlers, handler{f: func(s *discordgo.Session, msg *discordgo.MessageCreate) {
 		args := strings.Split(msg.Content, " ")
 		if isAdmin(msg.Author.ID) && strings.EqualFold(args[0], "!creators") {
 			messageRef := &discordgo.MessageReference{
@@ -102,96 +102,96 @@ func init() {
 				}
 			}
 		}
-	})
-}
+	}})
 
-func SetUpContentCreators() {
-	service, err := youtube.NewService(context.Background(), option.WithAPIKey(config.Config.Bot.Creators.YouTubeApiKey))
-	if err != nil {
-		Logger.Fatalw("failed to create youtube service",
-			"error", err,
-		)
-	}
-
-	if _, err := Scheduler.Cron("*/5 * * * *").Do(func() {
-		Logger.Debugw("looking for new content creators videos",
-			"lastCheck", lastCheck,
-		)
-
-		var creators []database.ContentCreator
-		if db := database.DB.Find(&creators); db.Error != nil {
-			Logger.Errorw("failed to query database for content creators",
-				"error", db.Error,
+	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
+		service, err := youtube.NewService(context.Background(), option.WithAPIKey(config.Config.Bot.Creators.YouTubeApiKey))
+		if err != nil {
+			Logger.Fatalw("failed to create youtube service",
+				"error", err,
 			)
-			return
 		}
 
-		for _, creator := range creators {
-			limiter.HasOrCreateKey("yt-"+creator.ChannelID, 1, time.Hour*12)
+		if _, err := scheduler.Cron("*/5 * * * *").Do(func() {
+			Logger.Debugw("looking for new content creators videos",
+				"lastCheck", lastCheck,
+			)
 
-			if do, err := service.PlaylistItems.List([]string{
-				"contentDetails", "id", "snippet", "status",
-			}).PlaylistId(creator.PlaylistID).MaxResults(5).Do(); err != nil {
-				Logger.Errorw("got error while querying playlist items",
-					"channelID", creator.ChannelID,
-					"playlistID", creator.PlaylistID,
-					"error", err,
+			var creators []database.ContentCreator
+			if db := database.DB.Find(&creators); db.Error != nil {
+				Logger.Errorw("failed to query database for content creators",
+					"error", db.Error,
 				)
-			} else {
-				for _, video := range do.Items {
-					if videoTime, err := time.Parse(time.RFC3339, video.Snippet.PublishedAt); err != nil {
-						Logger.Errorw("failed to parse video publishedAt time",
-							"channelID", creator.ChannelID,
-							"playlistID", creator.PlaylistID,
-							"videoID", video.Snippet.ResourceId.VideoId,
-							"publishedAt", video.Snippet.PublishedAt,
-							"error", err,
-						)
-					} else if videoTime.After(lastCheck) {
-						for _, keyword := range config.Config.Bot.Creators.SearchCriteria {
-							if strings.Contains(strings.ToLower(video.Snippet.Title), keyword) ||
-								strings.Contains(strings.ToLower(video.Snippet.Description), keyword) {
-								Logger.Infow("found new content creator video",
-									"channel", video.Snippet.ChannelTitle,
-									"title", video.Snippet.Title,
-									"publishedAt", video.Snippet.PublishedAt,
-								)
+				return
+			}
 
-								if allow, _ := limiter.ShouldAllow("yt-"+creator.ChannelID, 1); !allow {
-									Logger.Infow("video hit the rate limit",
+			for _, creator := range creators {
+				limiter.HasOrCreateKey("yt-"+creator.ChannelID, 1, time.Hour*12)
+
+				if do, err := service.PlaylistItems.List([]string{
+					"contentDetails", "id", "snippet", "status",
+				}).PlaylistId(creator.PlaylistID).MaxResults(5).Do(); err != nil {
+					Logger.Errorw("got error while querying playlist items",
+						"channelID", creator.ChannelID,
+						"playlistID", creator.PlaylistID,
+						"error", err,
+					)
+				} else {
+					for _, video := range do.Items {
+						if videoTime, err := time.Parse(time.RFC3339, video.Snippet.PublishedAt); err != nil {
+							Logger.Errorw("failed to parse video publishedAt time",
+								"channelID", creator.ChannelID,
+								"playlistID", creator.PlaylistID,
+								"videoID", video.Snippet.ResourceId.VideoId,
+								"publishedAt", video.Snippet.PublishedAt,
+								"error", err,
+							)
+						} else if videoTime.After(lastCheck) {
+							for _, keyword := range config.Config.Bot.Creators.SearchCriteria {
+								if strings.Contains(strings.ToLower(video.Snippet.Title), keyword) ||
+									strings.Contains(strings.ToLower(video.Snippet.Description), keyword) {
+									Logger.Infow("found new content creator video",
 										"channel", video.Snippet.ChannelTitle,
 										"title", video.Snippet.Title,
 										"publishedAt", video.Snippet.PublishedAt,
 									)
-								} else {
-									for _, channelID := range config.Config.Bot.Creators.AnnounceChannels {
-										link := "https://youtu.be/" + video.Snippet.ResourceId.VideoId
-										msg := "New video from ``" + video.Snippet.ChannelTitle + "`` " + link
-										if _, err := session.ChannelMessageSend(channelID, msg); err != nil {
-											Logger.Errorw("failed to send message",
-												"error", err,
-											)
+
+									if allow, _ := limiter.ShouldAllow("yt-"+creator.ChannelID, 1); !allow {
+										Logger.Infow("video hit the rate limit",
+											"channel", video.Snippet.ChannelTitle,
+											"title", video.Snippet.Title,
+											"publishedAt", video.Snippet.PublishedAt,
+										)
+									} else {
+										for _, channelID := range config.Config.Bot.Creators.AnnounceChannels {
+											link := "https://youtu.be/" + video.Snippet.ResourceId.VideoId
+											msg := "New video from ``" + video.Snippet.ChannelTitle + "`` " + link
+											if _, err := session.ChannelMessageSend(channelID, msg); err != nil {
+												Logger.Errorw("failed to send message",
+													"error", err,
+												)
+											}
 										}
 									}
-								}
 
-								break
+									break
+								}
 							}
 						}
 					}
 				}
 			}
-		}
 
-		lastCheck = time.Now()
-		if err := os.WriteFile(".lastcheck", []byte(lastCheck.Format(time.RFC3339)), 0o644); err != nil {
-			Logger.Errorw("failed to write lastCheck file",
+			lastCheck = time.Now()
+			if err := os.WriteFile(".lastcheck", []byte(lastCheck.Format(time.RFC3339)), 0o644); err != nil {
+				Logger.Errorw("failed to write lastCheck file",
+					"error", err,
+				)
+			}
+		}); err != nil {
+			Logger.Errorw("failed to create content creators check job",
 				"error", err,
 			)
 		}
-	}); err != nil {
-		Logger.Errorw("failed to create content creators check job",
-			"error", err,
-		)
-	}
+	}})
 }

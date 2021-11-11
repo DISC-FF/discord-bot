@@ -8,10 +8,7 @@ import (
 )
 
 func main() {
-	discffbot.SetUpBot()
-	discffbot.SetUpContentCreators()
-
-	discffbot.Scheduler.StartAsync()
+	discffbot.StartBot()
 
 	shutdownSignal := make(chan os.Signal, 1)
 	signal.Notify(shutdownSignal, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP, os.Interrupt)
@@ -20,6 +17,5 @@ func main() {
 	discffbot.Logger.Debugw("received shutdown signal",
 		"signal", sig,
 	)
-	discffbot.Scheduler.Stop()
-	discffbot.CloseBot()
+	discffbot.ShutdownBot()
 }

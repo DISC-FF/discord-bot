@@ -9,7 +9,7 @@ import (
 var emojiPattern = regexp.MustCompile("^(?:(?:<a?:\\w*:\\d{18}>|[^\\x00-\\x7F])\\s{0,5}){1,10}$")
 
 func init() {
-	handlers = append(handlers, func(s *discordgo.Session, msg *discordgo.MessageCreate) {
+	handlers = append(handlers, handler{f: func(s *discordgo.Session, msg *discordgo.MessageCreate) {
 		if isEmojiChannel(msg.ChannelID) && !emojiPattern.MatchString(msg.Content) {
 			if err := s.ChannelMessageDelete(msg.ChannelID, msg.ID); err != nil {
 				Logger.Errorw("failed to delete message",
@@ -17,9 +17,9 @@ func init() {
 				)
 			}
 		}
-	})
+	}})
 
-	handlers = append(handlers, func(s *discordgo.Session, msg *discordgo.MessageUpdate) {
+	handlers = append(handlers, handler{f: func(s *discordgo.Session, msg *discordgo.MessageUpdate) {
 		if isEmojiChannel(msg.ChannelID) && !emojiPattern.MatchString(msg.Content) {
 			if err := s.ChannelMessageDelete(msg.ChannelID, msg.ID); err != nil {
 				Logger.Errorw("failed to delete message",
@@ -27,7 +27,7 @@ func init() {
 				)
 			}
 		}
-	})
+	}})
 }
 
 func isEmojiChannel(channel string) bool {

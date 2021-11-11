@@ -8,13 +8,20 @@ import (
 	"time"
 )
 
-var Scheduler = gocron.NewScheduler(time.UTC)
-var limiter = ratelimiter.NewAttributeBasedLimiter(true)
+type handler struct {
+	f    interface{}
+	once bool
+}
 
-var session *discordgo.Session
-var handlers []interface{}
+var (
+	scheduler = gocron.NewScheduler(time.UTC)
+	limiter   = ratelimiter.NewAttributeBasedLimiter(true)
 
-func SetUpBot() {
+	session  *discordgo.Session
+	handlers []handler
+)
+
+func StartBot() {
 	discordgo.Logger = func(msgL, caller int, format string, a ...interface{}) {
 		switch msgL {
 		case discordgo.LogError:
@@ -50,7 +57,11 @@ func SetUpBot() {
 	})
 
 	for _, handler := range handlers {
-		session.AddHandler(handler)
+		if handler.once {
+			session.AddHandlerOnce(handler.f)
+		} else {
+			session.AddHandler(handler.f)
+		}
 	}
 
 	if err := session.Open(); err != nil {
@@ -59,10 +70,14 @@ func SetUpBot() {
 		)
 	}
 
+	scheduler.StartAsync()
+
 	Logger.Info("bot is now running")
 }
 
-func CloseBot() {
+func ShutdownBot() {
+	scheduler.Stop()
+
 	if err := session.Close(); err != nil {
 		Logger.Fatalw("failed to close bot session",
 			"error", err,
