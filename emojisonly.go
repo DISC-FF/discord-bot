@@ -12,7 +12,7 @@ func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, msg *discordgo.MessageCreate) {
 		if isEmojiChannel(msg.ChannelID) && !emojiPattern.MatchString(msg.Content) {
 			if err := s.ChannelMessageDelete(msg.ChannelID, msg.ID); err != nil {
-				Logger.Errorw("failed to delete message",
+				config.Logger.Errorw("failed to delete message",
 					"error", err,
 				)
 			}
@@ -22,7 +22,7 @@ func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, msg *discordgo.MessageUpdate) {
 		if isEmojiChannel(msg.ChannelID) && !emojiPattern.MatchString(msg.Content) {
 			if err := s.ChannelMessageDelete(msg.ChannelID, msg.ID); err != nil {
-				Logger.Errorw("failed to delete message",
+				config.Logger.Errorw("failed to delete message",
 					"error", err,
 				)
 			}

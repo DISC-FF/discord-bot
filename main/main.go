@@ -2,6 +2,7 @@ package main
 
 import (
 	discffbot "github.com/DISC-FF/discord-bot"
+	"github.com/DISC-FF/discord-bot/config"
 	"os"
 	"os/signal"
 	"syscall"
@@ -14,7 +15,7 @@ func main() {
 	signal.Notify(shutdownSignal, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP, os.Interrupt)
 	sig := <-shutdownSignal
 
-	discffbot.Logger.Debugw("received shutdown signal",
+	config.Logger.Debugw("received shutdown signal",
 		"signal", sig,
 	)
 	discffbot.ShutdownBot()

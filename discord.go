@@ -25,19 +25,19 @@ func StartBot() {
 	discordgo.Logger = func(msgL, caller int, format string, a ...interface{}) {
 		switch msgL {
 		case discordgo.LogError:
-			Logger.Errorf(format, a)
+			config.Logger.Errorf(format, a)
 		case discordgo.LogWarning:
-			Logger.Warnf(format, a)
+			config.Logger.Warnf(format, a)
 		case discordgo.LogInformational:
-			Logger.Infof(format, a)
+			config.Logger.Infof(format, a)
 		case discordgo.LogDebug:
-			Logger.Debugf(format, a)
+			config.Logger.Debugf(format, a)
 		}
 	}
 
 	var err error
 	if session, err = discordgo.New("Bot " + config.Config.Bot.Token); err != nil {
-		Logger.Fatalw("failed to create bot session",
+		config.Logger.Fatalw("failed to create bot session",
 			"error", err,
 		)
 	}
@@ -50,7 +50,7 @@ func StartBot() {
 				Type: 3, // Watching
 			}},
 		}); err != nil {
-			Logger.Errorw("failed to update bot status",
+			config.Logger.Errorw("failed to update bot status",
 				"error", err,
 			)
 		}
@@ -65,21 +65,21 @@ func StartBot() {
 	}
 
 	if err := session.Open(); err != nil {
-		Logger.Fatalw("failed to open bot connection",
+		config.Logger.Fatalw("failed to open bot connection",
 			"error", err,
 		)
 	}
 
 	scheduler.StartAsync()
 
-	Logger.Info("bot is now running")
+	config.Logger.Info("bot is now running")
 }
 
 func ShutdownBot() {
 	scheduler.Stop()
 
 	if err := session.Close(); err != nil {
-		Logger.Fatalw("failed to close bot session",
+		config.Logger.Fatalw("failed to close bot session",
 			"error", err,
 		)
 	}
