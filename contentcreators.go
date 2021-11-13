@@ -193,5 +193,5 @@ func init() {
 				"error", err,
 			)
 		}
-	}})
+	}, once: true})
 }
