@@ -15,9 +15,20 @@ import (
 	"time"
 )
 
-var lastCheck time.Time
+var (
+	ytService *youtube.Service
+	lastCheck time.Time
+)
 
 func init() {
+	service, err := youtube.NewService(context.Background(), option.WithAPIKey(config.Config.Bot.Creators.YouTubeApiKey))
+	if err != nil {
+		config.Logger.Fatalw("failed to create youtube service",
+			"error", err,
+		)
+	}
+	ytService = service
+
 	if b, err := os.ReadFile(".lastcheck"); err == nil {
 		if lastCheck, err = time.Parse(time.RFC3339, string(b)); err != nil {
 			lastCheck = time.Now()
@@ -105,13 +116,6 @@ func init() {
 	}})
 
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
-		service, err := youtube.NewService(context.Background(), option.WithAPIKey(config.Config.Bot.Creators.YouTubeApiKey))
-		if err != nil {
-			config.Logger.Fatalw("failed to create youtube service",
-				"error", err,
-			)
-		}
-
 		if _, err := scheduler.Cron("*/5 * * * *").Do(func() {
 			config.Logger.Debugw("looking for new content creators videos",
 				"lastCheck", lastCheck,
@@ -128,8 +132,8 @@ func init() {
 			for _, creator := range creators {
 				limiter.HasOrCreateKey("yt-"+creator.ChannelID, 1, time.Hour*12)
 
-				if do, err := service.PlaylistItems.List([]string{
-					"contentDetails", "id", "snippet", "status",
+				if do, err := ytService.PlaylistItems.List([]string{
+					"id", "snippet",
 				}).PlaylistId(creator.PlaylistID).MaxResults(5).Do(); err != nil {
 					config.Logger.Errorw("got error while querying playlist items",
 						"channelID", creator.ChannelID,
