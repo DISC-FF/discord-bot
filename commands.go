@@ -1,0 +1,85 @@
+package discffbot
+
+import (
+	"github.com/DISC-FF/discord-bot/config"
+	"github.com/bwmarrin/discordgo"
+)
+
+type command struct {
+	command *discordgo.ApplicationCommand
+	handler func(s *discordgo.Session, i *discordgo.InteractionCreate)
+}
+
+var commands = map[string]command{
+	"button": {
+		command: &discordgo.ApplicationCommand{
+			Description: "Press the button if you got courage",
+		},
+		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
+			if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+				Type: discordgo.InteractionResponseChannelMessageWithSource,
+				Data: &discordgo.InteractionResponseData{
+					Content: "Are you comfortable with buttons?",
+					Flags:   1 << 6,
+					Components: []discordgo.MessageComponent{
+						discordgo.ActionsRow{
+							Components: []discordgo.MessageComponent{
+								discordgo.Button{
+									Label: "Press Me!",
+									Style: discordgo.LinkButton,
+									URL:   "https://youtu.be/dQw4w9WgXcQ",
+									Emoji: discordgo.ComponentEmoji{
+										Name: "🤷",
+									},
+								},
+							},
+						},
+					},
+				},
+			}); err != nil {
+				config.Logger.Errorw("failed to respond to interaction",
+					"error", err,
+				)
+			}
+		},
+	},
+}
+
+func init() {
+	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
+		if cmds, err := s.ApplicationCommands(config.Config.Bot.AppID, ""); err == nil {
+			for _, cmd := range cmds {
+				if _, ok := commands[cmd.Name]; !ok {
+					if err := s.ApplicationCommandDelete(config.Config.Bot.AppID, "", cmd.ID); err != nil {
+						config.Logger.Errorw("failed to delete application command",
+							"command", cmd.Name,
+							"error", err,
+						)
+					}
+				}
+			}
+		} else {
+			config.Logger.Errorw("failed to list application commands",
+				"error", err,
+			)
+		}
+
+		for name, cmd := range commands {
+			cmd.command.Name = name
+			if _, err := s.ApplicationCommandCreate(config.Config.Bot.AppID, "", cmd.command); err != nil {
+				config.Logger.Errorw("failed to create application command",
+					"command", cmd.command.Name,
+					"error", err,
+				)
+			}
+		}
+	}})
+
+	handlers = append(handlers, handler{f: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
+		if i.Type == discordgo.InteractionApplicationCommand {
+			if cmd, ok := commands[i.ApplicationCommandData().Name]; ok {
+				cmd.handler(s, i)
+			}
+		}
+	}})
+}

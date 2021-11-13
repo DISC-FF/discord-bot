@@ -18,6 +18,7 @@ type (
 
 	bot struct {
 		Token         string
+		AppID         string
 		Admins        []string
 		EmojiChannels []string
 		Creators      creators
