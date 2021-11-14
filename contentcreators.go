@@ -263,6 +263,7 @@ func init() {
 					Flags: 1 << 6,
 					Embeds: []*discordgo.MessageEmbed{{
 						Type:  discordgo.EmbedTypeRich,
+						Color: 16711680,
 						Title: ytChannel.Snippet.Title,
 						URL:   "https://youtube.com/channel/" + ytChannelID,
 						Thumbnail: &discordgo.MessageEmbedThumbnail{
