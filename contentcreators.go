@@ -38,79 +38,41 @@ func init() {
 	}
 
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, msg *discordgo.MessageCreate) {
-		args := strings.Split(msg.Content, " ")
-		if isAdmin(msg.Author.ID) && strings.EqualFold(args[0], "!creators") {
+		if isAdmin(msg.Author.ID) && strings.EqualFold(msg.Content, "!creators") {
 			messageRef := &discordgo.MessageReference{
 				MessageID: msg.ID,
 				ChannelID: msg.ChannelID,
 				GuildID:   msg.GuildID,
 			}
-			if len(args) <= 1 {
-				if _, err := s.ChannelMessageSendReply(msg.ChannelID, "Invalid command arguments.", messageRef); err != nil {
-					config.Logger.Errorw("failed to send message",
-						"error", err,
-					)
-				}
+
+			var creators []database.ContentCreator
+			if db := database.DB.Find(&creators); db.Error != nil {
+				config.Logger.Errorw("failed to query database for content creators",
+					"error", db.Error,
+				)
 				return
 			}
 
-			if strings.EqualFold(args[1], "dump") {
-				var creators []database.ContentCreator
-				if db := database.DB.Find(&creators); db.Error != nil {
-					config.Logger.Errorw("failed to query database for content creators",
-						"error", db.Error,
-					)
-					return
-				}
+			b, err := json.MarshalIndent(creators, "", "  ")
+			if err != nil {
+				config.Logger.Errorw("failed to marshal content creators",
+					"error", err,
+				)
+				return
+			}
 
-				b, err := json.MarshalIndent(creators, "", "  ")
-				if err != nil {
-					config.Logger.Errorw("failed to marshal content creators",
-						"error", err,
-					)
-					return
-				}
-
-				if _, err := s.ChannelMessageSendComplex(msg.ChannelID, &discordgo.MessageSend{
-					Content:   "Content creators dump:",
-					Reference: messageRef,
-					Files: []*discordgo.File{{
-						Name:        "content_creators.json",
-						ContentType: "application/json",
-						Reader:      bytes.NewReader(b),
-					}},
-				}); err != nil {
-					config.Logger.Errorw("failed to send message",
-						"error", err,
-					)
-				}
-			} else if strings.EqualFold(args[1], "list") {
-				var creators []database.ContentCreator
-				if db := database.DB.Find(&creators); db.Error != nil {
-					config.Logger.Errorw("failed to query database for content creators",
-						"error", db.Error,
-					)
-					return
-				}
-
-				var content = msg.Author.Mention() + " - List of content creators:"
-				for _, creator := range creators {
-					creatorID := strconv.FormatUint(uint64(creator.ID), 10)
-					mention := "<@" + strconv.FormatUint(creator.UserID, 10) + ">"
-					content += "\n" + creatorID + ". " + mention + " <https://youtube.com/channel/" + creator.ChannelID + ">"
-				}
-
-				if _, err := s.ChannelMessageSendComplex(msg.ChannelID, &discordgo.MessageSend{
-					Content:   content,
-					Reference: messageRef,
-					AllowedMentions: &discordgo.MessageAllowedMentions{
-						Users: []string{msg.Author.ID},
-					},
-				}); err != nil {
-					config.Logger.Errorw("failed to send message",
-						"error", err,
-					)
-				}
+			if _, err := s.ChannelMessageSendComplex(msg.ChannelID, &discordgo.MessageSend{
+				Content:   "Content creators dump:",
+				Reference: messageRef,
+				Files: []*discordgo.File{{
+					Name:        "content_creators.json",
+					ContentType: "application/json",
+					Reader:      bytes.NewReader(b),
+				}},
+			}); err != nil {
+				config.Logger.Errorw("failed to send message",
+					"error", err,
+				)
 			}
 		}
 	}})
@@ -198,4 +160,150 @@ func init() {
 			)
 		}
 	}, once: true})
+
+	commands["creators"] = command{
+		command: &discordgo.ApplicationCommand{
+			Description: "Interact with the content creators system",
+			Options: []*discordgo.ApplicationCommandOption{
+				{
+					Name:        "list",
+					Description: "Get a list of content creators",
+					Type:        discordgo.ApplicationCommandOptionSubCommand,
+				},
+			},
+		},
+		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
+			switch i.ApplicationCommandData().Options[0].Name {
+			case "list":
+				var creators []database.ContentCreator
+				if db := database.DB.Find(&creators); db.Error != nil {
+					config.Logger.Errorw("failed to query database for content creators",
+						"error", db.Error,
+					)
+				}
+
+				var options []discordgo.SelectMenuOption
+				for _, creator := range creators {
+					if do, err := ytService.Channels.List([]string{
+						"id", "snippet", "statistics",
+					}).Id(creator.ChannelID).Do(); err == nil {
+						ytChannel := do.Items[0]
+						ytSubscribers := strconv.FormatUint(ytChannel.Statistics.SubscriberCount, 10)
+						if user, err := s.User(strconv.FormatUint(creator.UserID, 10)); err == nil {
+							options = append(options, discordgo.SelectMenuOption{
+								Label:       ytChannel.Snippet.Title + " (" + ytSubscribers + " subs)",
+								Value:       creator.ChannelID,
+								Description: user.String(),
+							})
+						} else {
+							config.Logger.Errorw("failed to fetch discord user info",
+								"userID", creator.UserID,
+								"error", err,
+							)
+						}
+					} else {
+						config.Logger.Errorw("failed to query youtube for channel info",
+							"channelID", creator.ChannelID,
+							"error", err,
+						)
+					}
+				}
+
+				if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+					Type: discordgo.InteractionResponseChannelMessageWithSource,
+					Data: &discordgo.InteractionResponseData{
+						Content: "Select a YouTube channel for more information:",
+						Flags:   1 << 6,
+						Components: []discordgo.MessageComponent{
+							discordgo.ActionsRow{
+								Components: []discordgo.MessageComponent{
+									discordgo.SelectMenu{
+										CustomID:    "select_youtuber_info",
+										Placeholder: "Select one of the YouTube channels 👇",
+										Options:     options,
+									},
+								},
+							},
+						},
+					},
+				}); err != nil {
+					config.Logger.Errorw("failed to respond to interaction",
+						"error", err,
+					)
+				}
+			default:
+				if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+					Type: discordgo.InteractionResponseChannelMessageWithSource,
+					Data: &discordgo.InteractionResponseData{
+						Content: "Oops, something gone wrong.\nHol' up, you aren't supposed to see this message.",
+						Flags:   1 << 6,
+					},
+				}); err != nil {
+					config.Logger.Errorw("failed to respond to interaction",
+						"error", err,
+					)
+				}
+			}
+		},
+	}
+
+	components["select_youtuber_info"] = func(s *discordgo.Session, i *discordgo.InteractionCreate) {
+		ytChannelID := i.MessageComponentData().Values[0]
+		if do, err := ytService.Channels.List([]string{
+			"id", "snippet", "statistics",
+		}).Id(ytChannelID).Do(); err == nil {
+			ytChannel := do.Items[0]
+			ytDescription := ytChannel.Snippet.Description
+			if ytDescription == "" {
+				ytDescription = "Shit channel doesn't have a description :#"
+			}
+			if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+				Type: discordgo.InteractionResponseChannelMessageWithSource,
+				Data: &discordgo.InteractionResponseData{
+					Flags: 1 << 6,
+					Embeds: []*discordgo.MessageEmbed{{
+						Type:  discordgo.EmbedTypeRich,
+						Title: ytChannel.Snippet.Title,
+						URL:   "https://youtube.com/channel/" + ytChannelID,
+						Thumbnail: &discordgo.MessageEmbedThumbnail{
+							URL:    ytChannel.Snippet.Thumbnails.High.Url,
+							Width:  int(ytChannel.Snippet.Thumbnails.High.Width),
+							Height: int(ytChannel.Snippet.Thumbnails.High.Height),
+						},
+						Fields: []*discordgo.MessageEmbedField{
+							{
+								Name:   "Description",
+								Value:  ytDescription,
+								Inline: false,
+							},
+							{
+								Name:   "Subscribers",
+								Value:  strconv.FormatUint(ytChannel.Statistics.SubscriberCount, 10),
+								Inline: true,
+							},
+							{
+								Name:   "Videos",
+								Value:  strconv.FormatUint(ytChannel.Statistics.VideoCount, 10),
+								Inline: true,
+							},
+							{
+								Name:   "Views",
+								Value:  strconv.FormatUint(ytChannel.Statistics.ViewCount, 10),
+								Inline: true,
+							},
+						},
+					}},
+				},
+			}); err != nil {
+				config.Logger.Errorw("failed to respond to interaction",
+					"error", err,
+				)
+			}
+		} else {
+			config.Logger.Errorw("failed to query youtube for channel info",
+				"channelID", ytChannelID,
+				"error", err,
+			)
+		}
+	}
 }
