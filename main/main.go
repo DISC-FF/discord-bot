@@ -10,6 +10,7 @@ import (
 
 func main() {
 	discffbot.StartBot()
+	defer discffbot.ShutdownBot()
 
 	shutdownSignal := make(chan os.Signal, 1)
 	signal.Notify(shutdownSignal, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP, os.Interrupt)
@@ -18,5 +19,4 @@ func main() {
 	config.Logger.Debugw("received shutdown signal",
 		"signal", sig,
 	)
-	discffbot.ShutdownBot()
 }
