@@ -10,40 +10,40 @@ type command struct {
 	handler func(s *discordgo.Session, i *discordgo.InteractionCreate)
 }
 
-var commands = map[string]command{
-	"button": {
-		command: &discordgo.ApplicationCommand{
-			Description: "Press the button if you got courage",
-		},
-		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
-			if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-				Type: discordgo.InteractionResponseChannelMessageWithSource,
-				Data: &discordgo.InteractionResponseData{
-					Content: "Are you comfortable with buttons?",
-					Flags:   1 << 6,
-					Components: []discordgo.MessageComponent{
-						discordgo.ActionsRow{
-							Components: []discordgo.MessageComponent{
-								discordgo.Button{
-									Label: "Press Me!",
-									Style: discordgo.LinkButton,
-									URL:   "https://youtu.be/dQw4w9WgXcQ",
-									Emoji: discordgo.ComponentEmoji{
-										Name: "🤷",
+var (
+	commands = map[string]command{
+		"button": {
+			command: &discordgo.ApplicationCommand{
+				Description: "Press the button if you got courage",
+			},
+			handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
+				if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+					Type: discordgo.InteractionResponseChannelMessageWithSource,
+					Data: &discordgo.InteractionResponseData{
+						Content: "Are you comfortable with buttons?",
+						Flags:   1 << 6,
+						Components: []discordgo.MessageComponent{
+							discordgo.ActionsRow{
+								Components: []discordgo.MessageComponent{
+									discordgo.Button{
+										Label: "Press Me!",
+										Style: discordgo.LinkButton,
+										URL:   "https://youtu.be/K7XHy8nppf4",
 									},
 								},
 							},
 						},
 					},
-				},
-			}); err != nil {
-				config.Logger.Errorw("failed to respond to interaction",
-					"error", err,
-				)
-			}
+				}); err != nil {
+					config.Logger.Errorw("failed to respond to interaction",
+						"error", err,
+					)
+				}
+			},
 		},
-	},
-}
+	}
+	components = map[string]func(s *discordgo.Session, i *discordgo.InteractionCreate){}
+)
 
 func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
@@ -76,9 +76,14 @@ func init() {
 	}})
 
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
-		if i.Type == discordgo.InteractionApplicationCommand {
-			if cmd, ok := commands[i.ApplicationCommandData().Name]; ok {
-				cmd.handler(s, i)
+		switch i.Type {
+		case discordgo.InteractionApplicationCommand:
+			if command, ok := commands[i.ApplicationCommandData().Name]; ok {
+				command.handler(s, i)
+			}
+		case discordgo.InteractionMessageComponent:
+			if component, ok := components[i.MessageComponentData().CustomID]; ok {
+				component(s, i)
 			}
 		}
 	}})
