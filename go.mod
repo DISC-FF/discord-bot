@@ -4,6 +4,7 @@ go 1.17
 
 require (
 	github.com/Narasimha1997/ratelimiter v1.1.0
+	github.com/ReneKroon/ttlcache/v2 v2.9.0
 	github.com/bwmarrin/discordgo v0.23.3-0.20211027235626-007bf7679048
 	github.com/go-co-op/gocron v1.9.0
 	github.com/knadh/koanf v1.3.2

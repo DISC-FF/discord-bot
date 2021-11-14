@@ -184,10 +184,7 @@ func init() {
 
 				var options []discordgo.SelectMenuOption
 				for _, creator := range creators {
-					if do, err := ytService.Channels.List([]string{
-						"id", "snippet", "statistics",
-					}).Id(creator.ChannelID).Do(); err == nil {
-						ytChannel := do.Items[0]
+					if ytChannel, err := getYTChannel(creator.ChannelID); err == nil {
 						ytSubscribers := strconv.FormatUint(ytChannel.Statistics.SubscriberCount, 10)
 						if user, err := s.User(strconv.FormatUint(creator.UserID, 10)); err == nil {
 							options = append(options, discordgo.SelectMenuOption{
@@ -249,10 +246,7 @@ func init() {
 
 	components["select_youtuber_info"] = func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		ytChannelID := i.MessageComponentData().Values[0]
-		if do, err := ytService.Channels.List([]string{
-			"id", "snippet", "statistics",
-		}).Id(ytChannelID).Do(); err == nil {
-			ytChannel := do.Items[0]
+		if ytChannel, err := getYTChannel(ytChannelID); err == nil {
 			ytDescription := ytChannel.Snippet.Description
 			if ytDescription == "" {
 				ytDescription = "Shit channel doesn't have a description :#"
@@ -305,6 +299,23 @@ func init() {
 				"channelID", ytChannelID,
 				"error", err,
 			)
+		}
+	}
+}
+
+func getYTChannel(ytChannelID string) (*youtube.Channel, error) {
+	var cacheKey = "yt-" + ytChannelID
+	if ytChannel, err := cache.Get(cacheKey); err == nil {
+		return ytChannel.(*youtube.Channel), nil
+	} else {
+		if do, err := ytService.Channels.List([]string{
+			"id", "snippet", "statistics",
+		}).Id(ytChannelID).Do(); err == nil {
+			ytChannel := do.Items[0]
+			_ = cache.SetWithTTL(cacheKey, ytChannel, 1*time.Hour)
+			return ytChannel, nil
+		} else {
+			return nil, err
 		}
 	}
 }

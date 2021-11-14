@@ -3,6 +3,7 @@ package discffbot
 import (
 	"github.com/DISC-FF/discord-bot/config"
 	"github.com/Narasimha1997/ratelimiter"
+	"github.com/ReneKroon/ttlcache/v2"
 	"github.com/bwmarrin/discordgo"
 	"github.com/go-co-op/gocron"
 	"time"
@@ -16,6 +17,7 @@ type handler struct {
 var (
 	scheduler = gocron.NewScheduler(time.UTC)
 	limiter   = ratelimiter.NewAttributeBasedLimiter(true)
+	cache     = ttlcache.NewCache()
 
 	session  *discordgo.Session
 	handlers []handler
@@ -78,8 +80,14 @@ func StartBot() {
 func ShutdownBot() {
 	scheduler.Stop()
 
+	if err := cache.Close(); err != nil {
+		config.Logger.Errorw("failed to close cache",
+			"error", err,
+		)
+	}
+
 	if err := session.Close(); err != nil {
-		config.Logger.Fatalw("failed to close bot session",
+		config.Logger.Errorw("failed to close bot session",
 			"error", err,
 		)
 	}
