@@ -37,46 +37,6 @@ func init() {
 		lastCheck = time.Now()
 	}
 
-	handlers = append(handlers, handler{f: func(s *discordgo.Session, msg *discordgo.MessageCreate) {
-		if isAdmin(msg.Author.ID) && strings.EqualFold(msg.Content, "!creators") {
-			messageRef := &discordgo.MessageReference{
-				MessageID: msg.ID,
-				ChannelID: msg.ChannelID,
-				GuildID:   msg.GuildID,
-			}
-
-			var creators []database.ContentCreator
-			if db := database.DB.Find(&creators); db.Error != nil {
-				config.Logger.Errorw("failed to query database for content creators",
-					"error", db.Error,
-				)
-				return
-			}
-
-			b, err := json.MarshalIndent(creators, "", "  ")
-			if err != nil {
-				config.Logger.Errorw("failed to marshal content creators",
-					"error", err,
-				)
-				return
-			}
-
-			if _, err := s.ChannelMessageSendComplex(msg.ChannelID, &discordgo.MessageSend{
-				Content:   "Content creators dump:",
-				Reference: messageRef,
-				Files: []*discordgo.File{{
-					Name:        "content_creators.json",
-					ContentType: "application/json",
-					Reader:      bytes.NewReader(b),
-				}},
-			}); err != nil {
-				config.Logger.Errorw("failed to send message",
-					"error", err,
-				)
-			}
-		}
-	}})
-
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
 		if _, err := scheduler.Cron("*/5 * * * *").Do(func() {
 			config.Logger.Debugw("looking for new content creators videos",
@@ -170,6 +130,11 @@ func init() {
 					Description: "Get a list of content creators",
 					Type:        discordgo.ApplicationCommandOptionSubCommand,
 				},
+				{
+					Name:        "dump",
+					Description: "Get a dump of content creators",
+					Type:        discordgo.ApplicationCommandOptionSubCommand,
+				},
 			},
 		},
 		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
@@ -222,6 +187,39 @@ func init() {
 								},
 							},
 						},
+					},
+				}); err != nil {
+					config.Logger.Errorw("failed to respond to interaction",
+						"error", err,
+					)
+				}
+			case "dump":
+				var creators []database.ContentCreator
+				if db := database.DB.Find(&creators); db.Error != nil {
+					config.Logger.Errorw("failed to query database for content creators",
+						"error", db.Error,
+					)
+					return
+				}
+
+				b, err := json.MarshalIndent(creators, "", "  ")
+				if err != nil {
+					config.Logger.Errorw("failed to marshal content creators",
+						"error", err,
+					)
+					return
+				}
+
+				if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+					Type: discordgo.InteractionResponseChannelMessageWithSource,
+					Data: &discordgo.InteractionResponseData{
+						Content: "Content creators dump:",
+						Flags:   1 << 6,
+						Files: []*discordgo.File{{
+							Name:        "content_creators.json",
+							ContentType: "application/json",
+							Reader:      bytes.NewReader(b),
+						}},
 					},
 				}); err != nil {
 					config.Logger.Errorw("failed to respond to interaction",
