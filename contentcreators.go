@@ -194,6 +194,21 @@ func init() {
 					)
 				}
 			case "dump":
+				if !isAdmin(getUserID(i.Interaction)) {
+					if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+						Type: discordgo.InteractionResponseChannelMessageWithSource,
+						Data: &discordgo.InteractionResponseData{
+							Content: "Oops, something gone wrong.\nYou don't have permission to run this command.",
+							Flags:   1 << 6,
+						},
+					}); err != nil {
+						config.Logger.Errorw("failed to respond to interaction",
+							"error", err,
+						)
+					}
+					return
+				}
+
 				var creators []database.ContentCreator
 				if db := database.DB.Find(&creators); db.Error != nil {
 					config.Logger.Errorw("failed to query database for content creators",
@@ -315,5 +330,13 @@ func getYTChannel(ytChannelID string) (*youtube.Channel, error) {
 		} else {
 			return nil, err
 		}
+	}
+}
+
+func getUserID(i *discordgo.Interaction) string {
+	if i.Member != nil {
+		return i.Member.User.ID
+	} else {
+		return i.User.ID
 	}
 }
