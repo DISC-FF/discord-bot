@@ -228,8 +228,7 @@ func init() {
 				if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 					Type: discordgo.InteractionResponseChannelMessageWithSource,
 					Data: &discordgo.InteractionResponseData{
-						Content: "Content creators dump:",
-						Flags:   1 << 6,
+						Flags: 1 << 6,
 						Files: []*discordgo.File{{
 							Name:        "content_creators.json",
 							ContentType: "application/json",
