@@ -8,6 +8,7 @@ require (
 	github.com/bwmarrin/discordgo v0.23.3-0.20211027235626-007bf7679048
 	github.com/go-co-op/gocron v1.9.0
 	github.com/knadh/koanf v1.3.2
+	github.com/rumblefrog/go-a2s v1.0.1
 	go.uber.org/zap v1.19.1
 	google.golang.org/api v0.60.0
 	gopkg.in/natefinch/lumberjack.v2 v2.0.0

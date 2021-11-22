@@ -12,6 +12,7 @@ type (
 	config struct {
 		Debug    bool
 		Database string
+		Servers  []string
 		Bot      bot
 		Logger   logger
 	}
