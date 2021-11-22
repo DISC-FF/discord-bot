@@ -11,8 +11,8 @@ import (
 type (
 	config struct {
 		Debug    bool
+		Database string
 		Bot      bot
-		Database database
 		Logger   logger
 	}
 
@@ -28,10 +28,6 @@ type (
 		YouTubeApiKey    string
 		AnnounceChannels []string
 		SearchCriteria   []string
-	}
-
-	database struct {
-		Dsn string
 	}
 
 	logger struct {

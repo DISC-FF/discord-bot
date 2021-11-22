@@ -12,7 +12,7 @@ var DB *gorm.DB
 
 func init() {
 	var err error
-	if DB, err = gorm.Open(mysql.Open(config.Config.Database.Dsn), &gorm.Config{
+	if DB, err = gorm.Open(mysql.Open(config.Config.Database), &gorm.Config{
 		Logger: logger.Discard,
 	}); err != nil {
 		panic(fmt.Errorf("error connecting to database: %w", err))
