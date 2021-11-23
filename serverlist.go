@@ -13,8 +13,8 @@ func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
 		if _, err := scheduler.Cron("* * * * *").Do(func() {
 			for _, server := range config.Config.Servers {
-				if serverInfo, err := getServerInfo(server); err == nil {
-					_ = cache.Set("sl-"+server, serverInfo)
+				if serverInfo, playerInfo, err := getServerInfo(server); err == nil {
+					_ = cache.Set("sl-"+server, []interface{}{serverInfo, playerInfo})
 				} else {
 					config.Logger.Errorw("failed to query server",
 						"server", server,
@@ -36,11 +36,11 @@ func init() {
 		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 			var options []discordgo.SelectMenuOption
 			for _, server := range config.Config.Servers {
-				if serverInfo, err := getServerInfoCache(server); err == nil {
+				if serverInfo, _, err := getServerInfoCache(server); err == nil {
 					options = append(options, discordgo.SelectMenuOption{
 						Value:       server,
 						Label:       strings.Trim(serverInfo.Name, "\u0001"),
-						Description: "IP: " + server,
+						Description: fmt.Sprintf("Players: %d/%d IP: %s", serverInfo.Players, serverInfo.MaxPlayers, server),
 						Emoji: discordgo.ComponentEmoji{
 							ID: "912455677362974720",
 						},
@@ -79,7 +79,17 @@ func init() {
 	}
 	components["select_server_info"] = func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		server := i.MessageComponentData().Values[0]
-		if serverInfo, err := getServerInfoCache(server); err == nil {
+		if serverInfo, playerInfo, err := getServerInfoCache(server); err == nil {
+			var playerNames []string
+			for _, player := range playerInfo.Players {
+				playerName := strings.TrimSpace(player.Name)
+				if playerName != "" {
+					playerNames = append(playerNames, playerName)
+				}
+			}
+			if len(playerNames) == 0 {
+				playerNames = append(playerNames, "--------")
+			}
 			if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 				Type: discordgo.InteractionResponseChannelMessageWithSource,
 				Data: &discordgo.InteractionResponseData{
@@ -92,13 +102,13 @@ func init() {
 						},
 						Fields: []*discordgo.MessageEmbedField{
 							{
-								Name:   "Map",
-								Value:  serverInfo.Map,
-								Inline: true,
+								Name:   fmt.Sprintf("Players [%d/%d]", serverInfo.Players, serverInfo.MaxPlayers),
+								Value:  strings.Join(playerNames, ", "),
+								Inline: false,
 							},
 							{
-								Name:   "Players",
-								Value:  fmt.Sprintf("%d/%d", serverInfo.Players, serverInfo.MaxPlayers),
+								Name:   "Map",
+								Value:  serverInfo.Map,
 								Inline: true,
 							},
 							{
@@ -106,6 +116,9 @@ func init() {
 								Value:  "steam://connect/" + server,
 								Inline: true,
 							},
+						},
+						Footer: &discordgo.MessageEmbedFooter{
+							Text: server,
 						},
 					}},
 				},
@@ -123,18 +136,19 @@ func init() {
 	}
 }
 
-func getServerInfoCache(server string) (*a2s.ServerInfo, error) {
+func getServerInfoCache(server string) (*a2s.ServerInfo, *a2s.PlayerInfo, error) {
 	if serverInfo, err := cache.Get("sl-" + server); err == nil {
-		return serverInfo.(*a2s.ServerInfo), nil
+		cacheValue := serverInfo.([]interface{})
+		return cacheValue[0].(*a2s.ServerInfo), cacheValue[1].(*a2s.PlayerInfo), nil
 	} else {
-		return nil, err
+		return nil, nil, err
 	}
 }
 
-func getServerInfo(server string) (*a2s.ServerInfo, error) {
+func getServerInfo(server string) (*a2s.ServerInfo, *a2s.PlayerInfo, error) {
 	client, err := a2s.NewClient(server, a2s.TimeoutOption(time.Second))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func(client *a2s.Client) {
 		err := client.Close()
@@ -144,5 +158,15 @@ func getServerInfo(server string) (*a2s.ServerInfo, error) {
 			)
 		}
 	}(client)
-	return client.QueryInfo()
+
+	info, err := client.QueryInfo()
+	if err != nil {
+		return nil, nil, err
+	}
+	player, err := client.QueryPlayer()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return info, player, err
 }
