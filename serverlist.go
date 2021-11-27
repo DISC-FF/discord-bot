@@ -11,7 +11,7 @@ import (
 
 func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
-		if _, err := scheduler.Cron("* * * * *").Do(func() {
+		if _, err := scheduler.Cron("* * * * *").StartImmediately().Do(func() {
 			for _, server := range config.Config.Servers {
 				cacheKey := "sl_" + server
 				if serverInfo, playerInfo, err := queryServer(server); err == nil {
