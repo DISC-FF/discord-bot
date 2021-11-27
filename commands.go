@@ -77,7 +77,7 @@ func init() {
 
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		switch i.Type {
-		case discordgo.InteractionApplicationCommand:
+		case discordgo.InteractionApplicationCommand, discordgo.InteractionApplicationCommandAutocomplete:
 			if command, ok := commands[i.ApplicationCommandData().Name]; ok {
 				command.handler(s, i)
 			}
