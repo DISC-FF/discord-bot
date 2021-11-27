@@ -13,13 +13,22 @@ func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
 		if _, err := scheduler.Cron("* * * * *").Do(func() {
 			for _, server := range config.Config.Servers {
-				if serverInfo, playerInfo, err := getServerInfo(server); err == nil {
-					_ = cache.Set("sl-"+server, []interface{}{serverInfo, playerInfo})
+				cacheKey := "sl_" + server
+				if serverInfo, playerInfo, err := queryServer(server); err == nil {
+					_ = cache.Set(cacheKey, []interface{}{serverInfo, playerInfo})
 				} else {
-					config.Logger.Errorw("failed to query server",
-						"server", server,
-						"error", err,
-					)
+					var fails = 0
+					if cachedValue, cacheErr := cache.Get(cacheKey + "_fails"); cacheErr == nil {
+						fails = cachedValue.(int) + 1
+						if fails >= 3 {
+							config.Logger.Errorw("failed to query server",
+								"server", server,
+								"fails", fails,
+								"error", err,
+							)
+						}
+					}
+					_ = cache.SetWithTTL(cacheKey+"_fails", fails, 3*time.Minute)
 				}
 			}
 		}); err != nil {
@@ -36,7 +45,7 @@ func init() {
 		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 			var options []discordgo.SelectMenuOption
 			for _, server := range config.Config.Servers {
-				if serverInfo, _, err := getServerInfoCache(server); err == nil {
+				if serverInfo, _, err := getServerQueryCache(server); err == nil {
 					options = append(options, discordgo.SelectMenuOption{
 						Value:       server,
 						Label:       strings.Trim(serverInfo.Name, "\u0001"),
@@ -79,7 +88,7 @@ func init() {
 	}
 	components["select_server_info"] = func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		server := i.MessageComponentData().Values[0]
-		if serverInfo, playerInfo, err := getServerInfoCache(server); err == nil {
+		if serverInfo, playerInfo, err := getServerQueryCache(server); err == nil {
 			var playerNames []string
 			for _, player := range playerInfo.Players {
 				playerName := strings.TrimSpace(player.Name)
@@ -136,37 +145,36 @@ func init() {
 	}
 }
 
-func getServerInfoCache(server string) (*a2s.ServerInfo, *a2s.PlayerInfo, error) {
-	if serverInfo, err := cache.Get("sl-" + server); err == nil {
-		cacheValue := serverInfo.([]interface{})
-		return cacheValue[0].(*a2s.ServerInfo), cacheValue[1].(*a2s.PlayerInfo), nil
+func getServerQueryCache(server string) (*a2s.ServerInfo, *a2s.PlayerInfo, error) {
+	if cachedValue, err := cache.Get("sl_" + server); err == nil {
+		serverQuery := cachedValue.([]interface{})
+		return serverQuery[0].(*a2s.ServerInfo), serverQuery[1].(*a2s.PlayerInfo), nil
 	} else {
 		return nil, nil, err
 	}
 }
 
-func getServerInfo(server string) (*a2s.ServerInfo, *a2s.PlayerInfo, error) {
+func queryServer(server string) (*a2s.ServerInfo, *a2s.PlayerInfo, error) {
 	client, err := a2s.NewClient(server, a2s.TimeoutOption(time.Second))
 	if err != nil {
 		return nil, nil, err
 	}
 	defer func(client *a2s.Client) {
-		err := client.Close()
-		if err != nil {
+		if err := client.Close(); err != nil {
 			config.Logger.Errorw("error closing a2s client",
 				"error", err,
 			)
 		}
 	}(client)
 
-	info, err := client.QueryInfo()
+	serverInfo, err := client.QueryInfo()
 	if err != nil {
 		return nil, nil, err
 	}
-	player, err := client.QueryPlayer()
+	playerInfo, err := client.QueryPlayer()
 	if err != nil {
 		return nil, nil, err
 	}
 
-	return info, player, err
+	return serverInfo, playerInfo, err
 }
