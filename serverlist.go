@@ -14,13 +14,15 @@ func init() {
 		if _, err := scheduler.Cron("* * * * *").SingletonMode().StartImmediately().Do(func() {
 			for _, server := range config.Config.Servers {
 				cacheKey := "sl_" + server
+				cacheFailsKey := cacheKey + "_fails"
 				if serverInfo, playerInfo, err := queryServer(server); err == nil {
 					_ = cache.Set(cacheKey, []interface{}{serverInfo, playerInfo})
+					_ = cache.Remove(cacheFailsKey)
 				} else {
 					var fails = 0
-					if cachedValue, cacheErr := cache.Get(cacheKey + "_fails"); cacheErr == nil {
+					if cachedValue, cacheErr := cache.Get(cacheFailsKey); cacheErr == nil {
 						fails = cachedValue.(int) + 1
-						if fails >= 3 {
+						if fails%3 == 0 {
 							config.Logger.Errorw("failed to query server",
 								"server", server,
 								"fails", fails,
@@ -28,7 +30,7 @@ func init() {
 							)
 						}
 					}
-					_ = cache.SetWithTTL(cacheKey+"_fails", fails, 3*time.Minute)
+					_ = cache.Set(cacheFailsKey, fails)
 				}
 			}
 		}); err != nil {
