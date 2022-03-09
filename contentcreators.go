@@ -31,14 +31,14 @@ func init() {
 
 	if b, err := os.ReadFile(".lastcheck"); err == nil {
 		if lastCheck, err = time.Parse(time.RFC3339, string(b)); err != nil {
-			lastCheck = time.Now()
+			lastCheck = time.Now().UTC()
 		}
 	} else {
-		lastCheck = time.Now()
+		lastCheck = time.Now().UTC()
 	}
 
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
-		if _, err := scheduler.Cron("*/5 * * * *").Do(func() {
+		if _, err := scheduler.Cron("*/5 * * * *").SingletonMode().Do(func() {
 			config.Logger.Debugw("looking for new content creators videos",
 				"lastCheck", lastCheck,
 			)
@@ -52,24 +52,23 @@ func init() {
 			}
 
 			for _, creator := range creators {
-				limiter.HasOrCreateKey("yt-"+creator.ChannelID, 1, time.Hour*12)
+				limiter.HasOrCreateKey("yt-"+creator.YTChannelID, 1, time.Hour*12)
 
 				if do, err := ytService.PlaylistItems.List([]string{
-					"id", "snippet",
-				}).PlaylistId(creator.PlaylistID).MaxResults(5).Do(); err != nil {
+					"id", "snippet", "ContentDetails",
+				}).PlaylistId(creator.YTPlaylistID).MaxResults(5).Do(); err != nil {
 					config.Logger.Errorw("got error while querying playlist items",
-						"channelID", creator.ChannelID,
-						"playlistID", creator.PlaylistID,
+						"channelID", creator.YTChannelID,
+						"playlistID", creator.YTPlaylistID,
 						"error", err,
 					)
 				} else {
 					for _, video := range do.Items {
-						if videoTime, err := time.Parse(time.RFC3339, video.Snippet.PublishedAt); err != nil {
+						if videoTime, err := time.Parse(time.RFC3339, video.ContentDetails.VideoPublishedAt); err != nil {
 							config.Logger.Errorw("failed to parse video publishedAt time",
-								"channelID", creator.ChannelID,
-								"playlistID", creator.PlaylistID,
-								"videoID", video.Snippet.ResourceId.VideoId,
-								"publishedAt", video.Snippet.PublishedAt,
+								"channelID", creator.YTChannelID,
+								"videoID", video.ContentDetails.VideoId,
+								"publishedAt", video.ContentDetails.VideoPublishedAt,
 								"error", err,
 							)
 						} else if videoTime.After(lastCheck) {
@@ -77,20 +76,22 @@ func init() {
 								if strings.Contains(strings.ToLower(video.Snippet.Title), keyword) ||
 									strings.Contains(strings.ToLower(video.Snippet.Description), keyword) {
 									config.Logger.Infow("found new content creator video",
-										"channel", video.Snippet.ChannelTitle,
+										"channelID", creator.YTChannelID,
+										"id", video.ContentDetails.VideoId,
 										"title", video.Snippet.Title,
-										"publishedAt", video.Snippet.PublishedAt,
+										"publishedAt", video.ContentDetails.VideoPublishedAt,
 									)
 
-									if allow, _ := limiter.ShouldAllow("yt-"+creator.ChannelID, 1); !allow {
+									if allow, _ := limiter.ShouldAllow("yt-"+creator.YTChannelID, 1); !allow {
 										config.Logger.Infow("video hit the rate limit",
-											"channel", video.Snippet.ChannelTitle,
+											"channelID", creator.YTChannelID,
+											"id", video.ContentDetails.VideoId,
 											"title", video.Snippet.Title,
-											"publishedAt", video.Snippet.PublishedAt,
+											"publishedAt", video.ContentDetails.VideoPublishedAt,
 										)
 									} else {
 										for _, channelID := range config.Config.Bot.Creators.AnnounceChannels {
-											link := "https://youtu.be/" + video.Snippet.ResourceId.VideoId
+											link := "https://youtu.be/" + video.ContentDetails.VideoId
 											msg := "New video from ``" + video.Snippet.ChannelTitle + "`` " + link
 											if _, err := session.ChannelMessageSend(channelID, msg); err != nil {
 												config.Logger.Errorw("failed to send message",
@@ -108,7 +109,7 @@ func init() {
 				}
 			}
 
-			lastCheck = time.Now()
+			lastCheck = time.Now().UTC()
 			if err := os.WriteFile(".lastcheck", []byte(lastCheck.Format(time.RFC3339)), 0o644); err != nil {
 				config.Logger.Errorw("failed to write lastCheck file",
 					"error", err,
@@ -149,12 +150,12 @@ func init() {
 
 				var options []discordgo.SelectMenuOption
 				for _, creator := range creators {
-					if ytChannel, err := getYTChannel(creator.ChannelID); err == nil {
+					if ytChannel, err := getYTChannel(creator.YTChannelID); err == nil {
 						ytSubscribers := strconv.FormatUint(ytChannel.Statistics.SubscriberCount, 10)
 						if user, err := s.User(strconv.FormatUint(creator.UserID, 10)); err == nil {
 							options = append(options, discordgo.SelectMenuOption{
 								Label:       ytChannel.Snippet.Title + " (" + ytSubscribers + " subs)",
-								Value:       creator.ChannelID,
+								Value:       creator.YTChannelID,
 								Description: user.String(),
 							})
 						} else {
@@ -165,7 +166,7 @@ func init() {
 						}
 					} else {
 						config.Logger.Errorw("failed to query youtube for channel info",
-							"channelID", creator.ChannelID,
+							"channelID", creator.YTChannelID,
 							"error", err,
 						)
 					}
@@ -261,7 +262,7 @@ func init() {
 		if ytChannel, err := getYTChannel(ytChannelID); err == nil {
 			ytDescription := ytChannel.Snippet.Description
 			if ytDescription == "" {
-				ytDescription = "Shit channel doesn't have a description :#"
+				ytDescription = "Channel doesn't have a description :#"
 			}
 			if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 				Type: discordgo.InteractionResponseChannelMessageWithSource,

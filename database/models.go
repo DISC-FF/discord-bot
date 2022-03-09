@@ -9,8 +9,8 @@ type ContentCreator struct {
 	// UserID is the discord user snowflake id
 	UserID uint64 `gorm:"uniqueIndex"`
 
-	// ChannelID is the YouTube channel id
-	ChannelID string `gorm:"uniqueIndex;size:24"`
-	// PlaylistID is the channel uploads playlist id
-	PlaylistID string `gorm:"unique;size:24"`
+	// YTChannelID is the YouTube channel id
+	YTChannelID string `gorm:"uniqueIndex;size:24"`
+	// YTPlaylistID is the channel uploads playlist id
+	YTPlaylistID string `gorm:"unique;size:24"`
 }
