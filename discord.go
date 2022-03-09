@@ -23,6 +23,10 @@ var (
 	handlers []handler
 )
 
+func init() {
+	cache.SkipTTLExtensionOnHit(true)
+}
+
 func StartBot() {
 	discordgo.Logger = func(msgL, caller int, format string, a ...interface{}) {
 		switch msgL {
