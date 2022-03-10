@@ -10,19 +10,20 @@ import (
 
 type (
 	config struct {
-		Debug    bool
-		Database string
-		Servers  []string
-		Bot      bot
-		Logger   logger
+		Debug         bool
+		Database      string
+		Bot           bot
+		Admins        []string
+		Servers       []string
+		EmojiChannels []string
+		Creators      creators
+		Logger        logger
 	}
 
 	bot struct {
-		Token         string
-		AppID         string
-		Admins        []string
-		EmojiChannels []string
-		Creators      creators
+		Token   string
+		AppID   string
+		GuildID string
 	}
 
 	creators struct {

@@ -31,7 +31,7 @@ func init() {
 }
 
 func isEmojiChannel(channel string) bool {
-	for _, c := range config.Config.Bot.EmojiChannels {
+	for _, c := range config.Config.EmojiChannels {
 		if c == channel {
 			return true
 		}

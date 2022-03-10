@@ -98,7 +98,7 @@ func ShutdownBot() {
 }
 
 func isAdmin(userID string) bool {
-	for _, a := range config.Config.Bot.Admins {
+	for _, a := range config.Config.Admins {
 		if a == userID {
 			return true
 		}

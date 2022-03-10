@@ -21,7 +21,7 @@ var (
 )
 
 func init() {
-	service, err := youtube.NewService(context.Background(), option.WithAPIKey(config.Config.Bot.Creators.YouTubeApiKey))
+	service, err := youtube.NewService(context.Background(), option.WithAPIKey(config.Config.Creators.YouTubeApiKey))
 	if err != nil {
 		config.Logger.Fatalw("failed to create youtube service",
 			"error", err,
@@ -72,7 +72,7 @@ func init() {
 								"error", err,
 							)
 						} else if videoTime.After(lastCheck) {
-							for _, keyword := range config.Config.Bot.Creators.SearchCriteria {
+							for _, keyword := range config.Config.Creators.SearchCriteria {
 								if strings.Contains(strings.ToLower(video.Snippet.Title), keyword) ||
 									strings.Contains(strings.ToLower(video.Snippet.Description), keyword) {
 									config.Logger.Infow("found new content creator video",
@@ -90,7 +90,7 @@ func init() {
 											"publishedAt", video.ContentDetails.VideoPublishedAt,
 										)
 									} else {
-										for _, channelID := range config.Config.Bot.Creators.AnnounceChannels {
+										for _, channelID := range config.Config.Creators.AnnounceChannels {
 											link := "https://youtu.be/" + video.ContentDetails.VideoId
 											msg := "New video from ``" + video.Snippet.ChannelTitle + "`` " + link
 											if _, err := session.ChannelMessageSend(channelID, msg); err != nil {
