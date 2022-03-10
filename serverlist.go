@@ -3,6 +3,7 @@ package discffbot
 import (
 	"fmt"
 	"github.com/DISC-FF/discord-bot/config"
+	"github.com/ReneKroon/ttlcache/v2"
 	"github.com/bwmarrin/discordgo"
 	"github.com/rumblefrog/go-a2s"
 	"strings"
@@ -48,10 +49,15 @@ func init() {
 			var options []discordgo.SelectMenuOption
 			for _, server := range config.Config.Servers {
 				if serverInfo, _, err := getServerQueryCache(server); err == nil {
+					serverName := strings.Trim(serverInfo.Name, "\u0001")
+					description := fmt.Sprintf("Offline | IP: %s", server)
+					if _, err := cache.Get("sl_" + server + "_fails"); err == ttlcache.ErrNotFound {
+						description = fmt.Sprintf("Players: %d/%d | IP: %s", serverInfo.Players, serverInfo.MaxPlayers, server)
+					}
 					options = append(options, discordgo.SelectMenuOption{
 						Value:       server,
-						Label:       strings.Trim(serverInfo.Name, "\u0001"),
-						Description: fmt.Sprintf("Players: %d/%d IP: %s", serverInfo.Players, serverInfo.MaxPlayers, server),
+						Label:       serverName,
+						Description: description,
 						Emoji: discordgo.ComponentEmoji{
 							ID: "912455677362974720",
 						},
