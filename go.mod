@@ -1,6 +1,6 @@
 module github.com/DISC-FF/discord-bot
 
-go 1.17
+go 1.18
 
 require (
 	github.com/Narasimha1997/ratelimiter v1.1.0
