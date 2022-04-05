@@ -10,7 +10,7 @@ var emojiPattern = regexp.MustCompile("^(?:(?:<a?:\\w*:\\d{18}>|[^\\x00-\\x7F])\
 
 func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, msg *discordgo.MessageCreate) {
-		if isEmojiChannel(msg.ChannelID) && !emojiPattern.MatchString(msg.Content) {
+		if isEmojiChannel(msg.ChannelID) && !isAllowedEmojiMsg(msg.Message) {
 			if err := s.ChannelMessageDelete(msg.ChannelID, msg.ID); err != nil {
 				config.Logger.Errorw("failed to delete message",
 					"error", err,
@@ -20,7 +20,7 @@ func init() {
 	}})
 
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, msg *discordgo.MessageUpdate) {
-		if isEmojiChannel(msg.ChannelID) && !emojiPattern.MatchString(msg.Content) {
+		if isEmojiChannel(msg.ChannelID) && !isAllowedEmojiMsg(msg.Message) {
 			if err := s.ChannelMessageDelete(msg.ChannelID, msg.ID); err != nil {
 				config.Logger.Errorw("failed to delete message",
 					"error", err,
@@ -37,4 +37,11 @@ func isEmojiChannel(channel string) bool {
 		}
 	}
 	return false
+}
+
+func isAllowedEmojiMsg(msg *discordgo.Message) bool {
+	if msg.Content == "" {
+		return len(msg.StickerItems) > 0
+	}
+	return emojiPattern.MatchString(msg.Content)
 }
