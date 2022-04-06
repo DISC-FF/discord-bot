@@ -3,8 +3,8 @@ package discffbot
 import (
 	"fmt"
 	"github.com/DISC-FF/discord-bot/config"
-	"github.com/ReneKroon/ttlcache/v2"
 	"github.com/bwmarrin/discordgo"
+	"github.com/jellydator/ttlcache/v2"
 	"github.com/rumblefrog/go-a2s"
 	"strings"
 	"time"

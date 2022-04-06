@@ -3,9 +3,9 @@ package discffbot
 import (
 	"github.com/DISC-FF/discord-bot/config"
 	"github.com/Narasimha1997/ratelimiter"
-	"github.com/ReneKroon/ttlcache/v2"
 	"github.com/bwmarrin/discordgo"
 	"github.com/go-co-op/gocron"
+	"github.com/jellydator/ttlcache/v2"
 	"time"
 )
 
