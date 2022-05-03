@@ -17,6 +17,7 @@ type (
 		Servers       []string
 		EmojiChannels []string
 		Creators      creators
+		Suggestions   map[string]suggestions
 		Logger        logger
 	}
 
@@ -30,6 +31,11 @@ type (
 		YouTubeApiKey    string
 		AnnounceChannels []string
 		SearchCriteria   []string
+	}
+
+	suggestions struct {
+		ChannelID string
+		Reactions map[string]string
 	}
 
 	logger struct {
