@@ -3,6 +3,7 @@ package discffbot
 import (
 	"github.com/DISC-FF/discord-bot/config"
 	"github.com/bwmarrin/discordgo"
+	"regexp"
 )
 
 type command struct {
@@ -42,7 +43,8 @@ var (
 			},
 		},
 	}
-	components = map[string]func(s *discordgo.Session, i *discordgo.InteractionCreate){}
+	components      = map[string]func(s *discordgo.Session, i *discordgo.InteractionCreate){}
+	regexComponents = map[*regexp.Regexp]func(s *discordgo.Session, i *discordgo.InteractionCreate, match []string){}
 )
 
 func init() {
@@ -82,8 +84,30 @@ func init() {
 				command.handler(s, i)
 			}
 		case discordgo.InteractionMessageComponent:
-			if component, ok := components[i.MessageComponentData().CustomID]; ok {
+			customID := i.MessageComponentData().CustomID
+			if component, ok := components[customID]; ok {
 				component(s, i)
+			} else {
+				for regex, handler := range regexComponents {
+					match := regex.FindStringSubmatch(customID)
+					if len(match) > 0 {
+						handler(s, i, match)
+						break
+					}
+				}
+			}
+		case discordgo.InteractionModalSubmit:
+			customID := i.ModalSubmitData().CustomID
+			if component, ok := components[customID]; ok {
+				component(s, i)
+			} else {
+				for regex, handler := range regexComponents {
+					match := regex.FindStringSubmatch(customID)
+					if len(match) > 0 {
+						handler(s, i, match)
+						break
+					}
+				}
 			}
 		}
 	}})
