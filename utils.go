@@ -1,0 +1,22 @@
+package discffbot
+
+import (
+	"github.com/DISC-FF/discord-bot/config"
+	"github.com/bwmarrin/discordgo"
+)
+
+func getUserIDFromInteraction(i *discordgo.Interaction) string {
+	if i.Member != nil {
+		return i.Member.User.ID
+	}
+	return i.User.ID
+}
+
+func isGlobalAdmin(userID string) bool {
+	for _, a := range config.Config.Admins {
+		if a == userID {
+			return true
+		}
+	}
+	return false
+}

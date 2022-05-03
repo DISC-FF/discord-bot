@@ -71,7 +71,7 @@ func init() {
 				if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 					Type: discordgo.InteractionResponseModal,
 					Data: &discordgo.InteractionResponseData{
-						CustomID: fmt.Sprintf("report_comment_%s", getUserID(i.Interaction)),
+						CustomID: fmt.Sprintf("report_comment_%s", getUserIDFromInteraction(i.Interaction)),
 						Title:    "Create a Suggestion",
 						Components: []discordgo.MessageComponent{
 							discordgo.ActionsRow{

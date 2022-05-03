@@ -195,7 +195,7 @@ func init() {
 					)
 				}
 			case "dump":
-				if !isAdmin(getUserID(i.Interaction)) {
+				if !isGlobalAdmin(getUserIDFromInteraction(i.Interaction)) {
 					if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 						Type: discordgo.InteractionResponseChannelMessageWithSource,
 						Data: &discordgo.InteractionResponseData{
@@ -330,13 +330,5 @@ func getYTChannel(ytChannelID string) (*youtube.Channel, error) {
 		} else {
 			return nil, err
 		}
-	}
-}
-
-func getUserID(i *discordgo.Interaction) string {
-	if i.Member != nil {
-		return i.Member.User.ID
-	} else {
-		return i.User.ID
 	}
 }
