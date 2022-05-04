@@ -13,40 +13,6 @@ import (
 )
 
 func init() {
-	handlers = append(handlers, handler{f: func(s *discordgo.Session, reaction *discordgo.MessageReactionAdd) {
-		if sConfig, ok := config.Config.Suggestions[reaction.GuildID]; ok {
-			if reaction.UserID == s.State.User.ID {
-				return
-			}
-
-			var suggestion database.Suggestion
-			if result := database.DB.Where("guild_id = ? AND channel_id = ? AND message_id = ?", reaction.GuildID, reaction.ChannelID, reaction.MessageID).First(&suggestion); result.Error != nil {
-				if result.Error != gorm.ErrRecordNotFound {
-					config.Logger.Errorw("failed to find suggestion",
-						"error", result.Error,
-					)
-				}
-				return
-			}
-
-			isVoteReaction := false
-			for _, emote := range sConfig.VoteReactions {
-				if emote.ID == reaction.Emoji.ID {
-					isVoteReaction = true
-					break
-				}
-			}
-
-			if !isVoteReaction {
-				if err := s.MessageReactionRemove(reaction.ChannelID, reaction.MessageID, reaction.Emoji.APIName(), reaction.UserID); err != nil {
-					config.Logger.Errorw("failed to remove message reaction",
-						"error", err,
-					)
-				}
-			}
-		}
-	}})
-
 	commands["suggestions"] = command{
 		guilds: suggestionsGuilds(),
 		command: &discordgo.ApplicationCommand{
@@ -266,6 +232,50 @@ func init() {
 			}
 		}
 	}
+
+	handlers = append(handlers, handler{f: func(s *discordgo.Session, reaction *discordgo.MessageReactionAdd) {
+		if sConfig, ok := config.Config.Suggestions[reaction.GuildID]; ok {
+			if reaction.UserID == s.State.User.ID {
+				return
+			}
+
+			var suggestion database.Suggestion
+			if result := database.DB.Where("guild_id = ? AND channel_id = ? AND message_id = ?", reaction.GuildID, reaction.ChannelID, reaction.MessageID).First(&suggestion); result.Error != nil {
+				if result.Error != gorm.ErrRecordNotFound {
+					config.Logger.Errorw("failed to find suggestion",
+						"error", result.Error,
+					)
+				}
+				return
+			}
+
+			isVoteReaction := false
+			for _, emote := range sConfig.VoteReactions {
+				if emote.ID == reaction.Emoji.ID {
+					isVoteReaction = true
+					break
+				}
+			}
+
+			if !isVoteReaction {
+				if err := s.MessageReactionRemove(reaction.ChannelID, reaction.MessageID, reaction.Emoji.APIName(), reaction.UserID); err != nil {
+					config.Logger.Errorw("failed to remove message reaction",
+						"error", err,
+					)
+				}
+			}
+		}
+	}})
+
+	handlers = append(handlers, handler{f: func(s *discordgo.Session, msg *discordgo.MessageDelete) {
+		if _, ok := config.Config.Suggestions[msg.GuildID]; ok {
+			if result := database.DB.Where("guild_id = ? AND channel_id = ? AND message_id = ?", msg.GuildID, msg.ChannelID, msg.ID).Delete(&database.Suggestion{}); result.Error != nil {
+				config.Logger.Errorw("failed to soft delete suggestion",
+					"error", result.Error,
+				)
+			}
+		}
+	}})
 }
 
 func getSuggestionEmbed(suggestion database.Suggestion) (*discordgo.MessageEmbed, error) {

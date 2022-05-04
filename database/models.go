@@ -1,6 +1,9 @@
 package database
 
-import "time"
+import (
+	"gorm.io/gorm"
+	"time"
+)
 
 type (
 	ContentCreator struct {
@@ -27,8 +30,9 @@ type (
 		ChannelID *uint64 `gorm:"index:idx_suggestions_message,unique"`
 		MessageID *uint64 `gorm:"index:idx_suggestions_message,unique"`
 
-		UpdatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
-		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
+		UpdatedAt time.Time      `gorm:"not null;default:CURRENT_TIMESTAMP"`
+		CreatedAt time.Time      `gorm:"not null;default:CURRENT_TIMESTAMP"`
+		DeletedAt gorm.DeletedAt `gorm:"index"`
 	}
 )
 
