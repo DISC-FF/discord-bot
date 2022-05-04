@@ -22,9 +22,8 @@ type (
 	}
 
 	bot struct {
-		Token   string
-		AppID   string
-		GuildID string
+		Token string
+		AppID string
 	}
 
 	creators struct {

@@ -7,6 +7,7 @@ import (
 )
 
 type command struct {
+	guilds  []string
 	command *discordgo.ApplicationCommand
 	handler func(s *discordgo.Session, i *discordgo.InteractionCreate)
 }
@@ -49,30 +50,57 @@ var (
 
 func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
-		if cmds, err := s.ApplicationCommands(config.Config.Bot.AppID, config.Config.Bot.GuildID); err == nil {
-			for _, cmd := range cmds {
-				if _, ok := commands[cmd.Name]; !ok {
-					if err := s.ApplicationCommandDelete(config.Config.Bot.AppID, config.Config.Bot.GuildID, cmd.ID); err != nil {
-						config.Logger.Errorw("failed to delete application command",
-							"command", cmd.Name,
+		// Per guild application commands
+		for _, guild := range s.State.Guilds {
+			if guildCmds, err := s.ApplicationCommands(config.Config.Bot.AppID, guild.ID); err == nil {
+				for _, guildCmd := range guildCmds {
+					if cmd, ok := commands[guildCmd.Name]; !ok || len(cmd.guilds) == 0 || !strExists(cmd.guilds, guild.ID) {
+						if err := s.ApplicationCommandDelete(config.Config.Bot.AppID, guild.ID, guildCmd.ID); err != nil {
+							config.Logger.Errorw("failed to delete application command",
+								"command", guildCmd.Name,
+								"error", err,
+							)
+						}
+					}
+				}
+			}
+
+			for name, cmd := range commands {
+				if len(cmd.guilds) > 0 && strExists(cmd.guilds, guild.ID) {
+					cmd.command.Name = name
+					if _, err := s.ApplicationCommandCreate(config.Config.Bot.AppID, guild.ID, cmd.command); err != nil {
+						config.Logger.Errorw("failed to create application command",
+							"command", cmd.command.Name,
 							"error", err,
 						)
 					}
 				}
 			}
-		} else {
-			config.Logger.Errorw("failed to list application commands",
-				"error", err,
-			)
+		}
+
+		// Global application commands
+		if globalCmds, err := s.ApplicationCommands(config.Config.Bot.AppID, ""); err == nil {
+			for _, globalCmd := range globalCmds {
+				if cmd, ok := commands[globalCmd.Name]; !ok || len(cmd.guilds) > 0 {
+					if err := s.ApplicationCommandDelete(config.Config.Bot.AppID, "", globalCmd.ID); err != nil {
+						config.Logger.Errorw("failed to delete application command",
+							"command", globalCmd.Name,
+							"error", err,
+						)
+					}
+				}
+			}
 		}
 
 		for name, cmd := range commands {
 			cmd.command.Name = name
-			if _, err := s.ApplicationCommandCreate(config.Config.Bot.AppID, config.Config.Bot.GuildID, cmd.command); err != nil {
-				config.Logger.Errorw("failed to create application command",
-					"command", cmd.command.Name,
-					"error", err,
-				)
+			if len(cmd.guilds) == 0 {
+				if _, err := s.ApplicationCommandCreate(config.Config.Bot.AppID, "", cmd.command); err != nil {
+					config.Logger.Errorw("failed to create application command",
+						"command", cmd.command.Name,
+						"error", err,
+					)
+				}
 			}
 		}
 	}})
