@@ -66,7 +66,7 @@ func init() {
 											CustomID:  "description",
 											Label:     "Describe your suggestion",
 											Style:     discordgo.TextInputParagraph,
-											Required:  false,
+											Required:  true,
 											MinLength: 16,
 											MaxLength: 512,
 										},
