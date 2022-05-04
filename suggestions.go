@@ -81,7 +81,7 @@ func init() {
 					}
 				case "view":
 					var suggestion database.Suggestion
-					if result := database.DB.First(&suggestion, applicationCommandData.Options[0].UintValue()); result.Error != nil {
+					if result := database.DB.Where("guild_id = ?", i.GuildID).First(&suggestion, applicationCommandData.Options[0].UintValue()); result.Error != nil {
 						if errors.Is(result.Error, gorm.ErrRecordNotFound) {
 							if err := simpleInteractionResponse(i.Interaction, "Suggestion does not exist."); err != nil {
 								config.Logger.Errorw("failed to respond to interaction",
