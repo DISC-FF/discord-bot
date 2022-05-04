@@ -45,3 +45,30 @@ func suggestionsGuilds() []string {
 	}
 	return guilds
 }
+
+func isSuggestionAdmin(sConfig config.Suggestions, member *discordgo.Member) bool {
+	for _, mRole := range member.Roles {
+		for _, aRole := range sConfig.Admins.Roles {
+			if mRole == aRole {
+				return true
+			}
+		}
+	}
+
+	for _, aUser := range sConfig.Admins.Users {
+		if aUser == member.User.ID {
+			return true
+		}
+	}
+	return false
+}
+
+func simpleInteractionResponse(i *discordgo.Interaction, message string) error {
+	return session.InteractionRespond(i, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{
+			Content: message,
+			Flags:   1 << 6,
+		},
+	})
+}

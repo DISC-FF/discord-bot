@@ -14,18 +14,45 @@ type (
 		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
 	}
 
+	Status     int
 	Suggestion struct {
 		ID uint64 `gorm:"primarykey"`
 
 		Title       string `gorm:"size:48;not null"`
 		Description string `gorm:"size:512;not null"`
+		Status      Status `gorm:"type:TINYINT UNSIGNED NOT NULL;default:0"`
 
-		UserID    uint64 `gorm:"index;not null"`
-		GuildID   uint64 `gorm:"index:idx_suggestions_message,unique;not null"`
-		ChannelID uint64 `gorm:"index:idx_suggestions_message,unique"`
-		MessageID uint64 `gorm:"index:idx_suggestions_message,unique"`
+		UserID    uint64  `gorm:"index;not null"`
+		GuildID   uint64  `gorm:"index:idx_suggestions_message,unique;not null"`
+		ChannelID *uint64 `gorm:"index:idx_suggestions_message,unique"`
+		MessageID *uint64 `gorm:"index:idx_suggestions_message,unique"`
 
 		UpdatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
 		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
 	}
 )
+
+const (
+	StatusUnderReview Status = iota
+	StatusNeedInfo
+	StatusConsider
+	StatusDone
+	StatusNope
+)
+
+func (status Status) String() string {
+	switch status {
+	case StatusUnderReview:
+		return "Under Review"
+	case StatusNeedInfo:
+		return "Needs Information"
+	case StatusConsider:
+		return "Considering"
+	case StatusDone:
+		return "Done"
+	case StatusNope:
+		return "Nope"
+	default:
+		return "Unknown"
+	}
+}

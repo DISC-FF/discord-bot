@@ -17,7 +17,7 @@ type (
 		Servers       []string
 		EmojiChannels []string
 		Creators      creators
-		Suggestions   map[string]suggestions
+		Suggestions   map[string]Suggestions
 		Logger        logger
 	}
 
@@ -32,9 +32,22 @@ type (
 		GuildChannels  map[string][]string
 	}
 
-	suggestions struct {
-		ChannelID string
-		Reactions map[string]string
+	Suggestions struct {
+		PostChannelID   string
+		LogChannelID    string
+		Admins          mentions
+		VoteReactions   []emote
+		StatusReactions map[int]emote
+	}
+
+	mentions struct {
+		Users []string
+		Roles []string
+	}
+
+	emote struct {
+		ID   string
+		Name string
 	}
 
 	logger struct {

@@ -1,6 +1,7 @@
 package discffbot
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DISC-FF/discord-bot/config"
 	"github.com/DISC-FF/discord-bot/database"
@@ -12,14 +13,14 @@ import (
 )
 
 func init() {
-	handlers = append(handlers, handler{f: func(s *discordgo.Session, r *discordgo.MessageReactionAdd) {
-		if sConfig, ok := config.Config.Suggestions[r.GuildID]; ok {
-			if r.UserID == s.State.User.ID {
+	handlers = append(handlers, handler{f: func(s *discordgo.Session, reaction *discordgo.MessageReactionAdd) {
+		if sConfig, ok := config.Config.Suggestions[reaction.GuildID]; ok {
+			if reaction.UserID == s.State.User.ID {
 				return
 			}
 
 			var suggestion database.Suggestion
-			if result := database.DB.Where("guild_id = ? AND channel_id = ? AND message_id = ?", r.GuildID, r.ChannelID, r.MessageID).First(&suggestion); result.Error != nil {
+			if result := database.DB.Where("guild_id = ? AND channel_id = ? AND message_id = ?", reaction.GuildID, reaction.ChannelID, reaction.MessageID).First(&suggestion); result.Error != nil {
 				if result.Error != gorm.ErrRecordNotFound {
 					config.Logger.Errorw("failed to find suggestion",
 						"error", result.Error,
@@ -28,8 +29,16 @@ func init() {
 				return
 			}
 
-			if _, ok := sConfig.Reactions[r.Emoji.ID]; !ok {
-				if err := s.MessageReactionRemove(r.ChannelID, r.MessageID, r.Emoji.APIName(), r.UserID); err != nil {
+			isVoteReaction := false
+			for _, emote := range sConfig.VoteReactions {
+				if emote.ID == reaction.Emoji.ID {
+					isVoteReaction = true
+					break
+				}
+			}
+
+			if !isVoteReaction {
+				if err := s.MessageReactionRemove(reaction.ChannelID, reaction.MessageID, reaction.Emoji.APIName(), reaction.UserID); err != nil {
 					config.Logger.Errorw("failed to remove message reaction",
 						"error", err,
 					)
@@ -48,71 +57,136 @@ func init() {
 					Description: "Create a suggestion",
 					Type:        discordgo.ApplicationCommandOptionSubCommand,
 				},
+				{
+					Name:        "view",
+					Description: "View a suggestion",
+					Type:        discordgo.ApplicationCommandOptionSubCommand,
+					Options: []*discordgo.ApplicationCommandOption{
+						{
+							Name:        "suggestion",
+							Description: "Suggestion ID",
+							Type:        discordgo.ApplicationCommandOptionInteger,
+							Required:    true,
+						},
+					},
+				},
 			},
 		},
 		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
-			var applicationCommandData = i.ApplicationCommandData().Options[0]
-			switch applicationCommandData.Name {
-			case "create":
-				if _, ok := config.Config.Suggestions[i.GuildID]; !ok {
+			if sConfig, ok := config.Config.Suggestions[i.GuildID]; ok {
+				var applicationCommandData = i.ApplicationCommandData().Options[0]
+				switch applicationCommandData.Name {
+				case "create":
 					if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-						Type: discordgo.InteractionResponseChannelMessageWithSource,
+						Type: discordgo.InteractionResponseModal,
 						Data: &discordgo.InteractionResponseData{
-							Content: "Suggestions aren't enabled on this guild.",
-							Flags:   1 << 6,
+							CustomID: fmt.Sprintf("report_comment_%s", getUserIDFromInteraction(i.Interaction)),
+							Title:    "Create a Suggestion",
+							Components: []discordgo.MessageComponent{
+								discordgo.ActionsRow{
+									Components: []discordgo.MessageComponent{
+										discordgo.TextInput{
+											CustomID:  "title",
+											Label:     "Title",
+											Style:     discordgo.TextInputShort,
+											Required:  true,
+											MaxLength: 48,
+										},
+									},
+								},
+								discordgo.ActionsRow{
+									Components: []discordgo.MessageComponent{
+										discordgo.TextInput{
+											CustomID:  "description",
+											Label:     "Describe your suggestion",
+											Style:     discordgo.TextInputParagraph,
+											Required:  false,
+											MinLength: 16,
+											MaxLength: 512,
+										},
+									},
+								},
+							},
 						},
 					}); err != nil {
 						config.Logger.Errorw("failed to respond to interaction",
 							"error", err,
 						)
 					}
-					return
-				}
+				case "view":
+					var suggestion database.Suggestion
+					if result := database.DB.First(&suggestion, applicationCommandData.Options[0].UintValue()); result.Error != nil {
+						if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+							if err := simpleInteractionResponse(i.Interaction, "Suggestion does not exist."); err != nil {
+								config.Logger.Errorw("failed to respond to interaction",
+									"error", err,
+								)
+							}
+						} else {
+							config.Logger.Errorw("failed to query database",
+								"error", result.Error,
+							)
+						}
 
-				if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-					Type: discordgo.InteractionResponseModal,
-					Data: &discordgo.InteractionResponseData{
-						CustomID: fmt.Sprintf("report_comment_%s", getUserIDFromInteraction(i.Interaction)),
-						Title:    "Create a Suggestion",
-						Components: []discordgo.MessageComponent{
-							discordgo.ActionsRow{
-								Components: []discordgo.MessageComponent{
-									discordgo.TextInput{
-										CustomID:  "title",
-										Label:     "Title",
-										Style:     discordgo.TextInputShort,
-										Required:  true,
-										MaxLength: 48,
-									},
+						return
+					}
+
+					suggestionEmbed, err := getSuggestionEmbed(suggestion)
+					if err != nil {
+						if err := simpleInteractionResponse(i.Interaction, "Failed to create suggestion embed."); err != nil {
+							config.Logger.Errorw("failed to respond to interaction",
+								"error", err,
+							)
+						}
+						return
+					}
+
+					var components []discordgo.MessageComponent
+					if isSuggestionAdmin(sConfig, i.Interaction.Member) {
+						var options []discordgo.SelectMenuOption
+						for id, reaction := range sConfig.StatusReactions {
+							status := database.Status(id)
+							options = append(options, discordgo.SelectMenuOption{
+								Label: status.String(),
+								Value: fmt.Sprintf("%d", status),
+								Emoji: discordgo.ComponentEmoji{
+									ID:   reaction.ID,
+									Name: reaction.Name,
 								},
+								Default: suggestion.Status == status,
+							})
+						}
+
+						components = append(components, discordgo.SelectMenu{
+							CustomID:    "select_suggestion_status",
+							Placeholder: "Select a new status for this suggestion",
+							Options:     options,
+						})
+					}
+
+					if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+						Type: discordgo.InteractionResponseChannelMessageWithSource,
+						Data: &discordgo.InteractionResponseData{
+							Embeds: []*discordgo.MessageEmbed{
+								suggestionEmbed,
 							},
-							discordgo.ActionsRow{
-								Components: []discordgo.MessageComponent{
-									discordgo.TextInput{
-										CustomID:  "description",
-										Label:     "Describe your suggestion",
-										Style:     discordgo.TextInputParagraph,
-										Required:  false,
-										MinLength: 16,
-										MaxLength: 512,
-									},
-								},
-							},
+							Components: components,
+							Flags:      1 << 6,
 						},
-					},
-				}); err != nil {
-					config.Logger.Errorw("failed to respond to interaction",
-						"error", err,
-					)
+					}); err != nil {
+						config.Logger.Errorw("failed to respond to interaction",
+							"error", err,
+						)
+					}
+				default:
+					if err := simpleInteractionResponse(i.Interaction, "Oops, something gone wrong.\nHol' up, you aren't supposed to see this message."); err != nil {
+						config.Logger.Errorw("failed to respond to interaction",
+							"error", err,
+						)
+					}
 				}
-			default:
-				if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-					Type: discordgo.InteractionResponseChannelMessageWithSource,
-					Data: &discordgo.InteractionResponseData{
-						Content: "Oops, something gone wrong.\nHol' up, you aren't supposed to see this message.",
-						Flags:   1 << 6,
-					},
-				}); err != nil {
+			} else {
+				if err := simpleInteractionResponse(i.Interaction, "Suggestions aren't enabled on this guild."); err != nil {
 					config.Logger.Errorw("failed to respond to interaction",
 						"error", err,
 					)
@@ -126,14 +200,9 @@ func init() {
 			title := i.ModalSubmitData().Components[0].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
 			description := i.ModalSubmitData().Components[1].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
 
-			user, err := s.User(match[1])
-			if err != nil {
-				return
-			}
-
-			userID, _ := strconv.ParseUint(user.ID, 10, 64)
+			userID, _ := strconv.ParseUint(match[1], 10, 64)
 			guildID, _ := strconv.ParseUint(i.GuildID, 10, 64)
-			suggestion := database.Suggestion{Title: title, Description: description, UserID: userID, GuildID: guildID}
+			suggestion := database.Suggestion{Title: title, Description: description, UserID: userID, GuildID: guildID, ChannelID: nil, MessageID: nil}
 			if result := database.DB.Create(&suggestion); result.Error != nil {
 				config.Logger.Errorw("failed to create suggestion",
 					"error", result.Error,
@@ -141,19 +210,17 @@ func init() {
 				return
 			}
 
-			msg, err := s.ChannelMessageSendEmbed(sConfig.ChannelID, &discordgo.MessageEmbed{
-				Color: 0x00adee,
-				Author: &discordgo.MessageEmbedAuthor{
-					Name:    user.String(),
-					IconURL: user.AvatarURL(""),
-				},
-				Title:       title,
-				Description: description,
-				Footer: &discordgo.MessageEmbedFooter{
-					Text: fmt.Sprintf("Suggestion #%d", suggestion.ID),
-				},
-				Timestamp: time.Now().Format(time.RFC3339),
-			})
+			suggestionEmbed, err := getSuggestionEmbed(suggestion)
+			if err != nil {
+				if err := simpleInteractionResponse(i.Interaction, "Failed to create suggestion embed."); err != nil {
+					config.Logger.Errorw("failed to respond to interaction",
+						"error", err,
+					)
+				}
+				return
+			}
+
+			msg, err := s.ChannelMessageSendEmbed(sConfig.PostChannelID, suggestionEmbed)
 			if err != nil {
 				config.Logger.Errorw("failed to send suggestion message",
 					"error", err,
@@ -164,7 +231,7 @@ func init() {
 			channelID, _ := strconv.ParseUint(msg.ChannelID, 10, 64)
 			messageID, _ := strconv.ParseUint(msg.ID, 10, 64)
 			if result := database.DB.Model(&suggestion).Updates(database.Suggestion{
-				ChannelID: channelID, MessageID: messageID,
+				ChannelID: &channelID, MessageID: &messageID,
 			}); result.Error != nil {
 				config.Logger.Errorw("failed to update suggestion",
 					"error", result.Error,
@@ -172,31 +239,48 @@ func init() {
 				return
 			}
 
-			for id, name := range sConfig.Reactions {
-				if err := s.MessageReactionAdd(msg.ChannelID, msg.ID, fmt.Sprintf("%s:%s", name, id)); err != nil {
+			for _, reaction := range sConfig.VoteReactions {
+				if err := s.MessageReactionAdd(msg.ChannelID, msg.ID, fmt.Sprintf("%s:%s", reaction.Name, reaction.ID)); err != nil {
 					config.Logger.Errorw("failed to add suggestion reaction",
 						"error", err,
 					)
 				}
 			}
 
-			if err := s.MessageReactionAdd(msg.ChannelID, msg.ID, "UnderReview:740767925975122011"); err != nil {
-				config.Logger.Errorw("failed to add suggestion reaction",
-					"error", err,
-				)
+			if reaction, ok := sConfig.StatusReactions[int(suggestion.Status)]; ok {
+				if err := s.MessageReactionAdd(msg.ChannelID, msg.ID, fmt.Sprintf("%s:%s", reaction.Name, reaction.ID)); err != nil {
+					config.Logger.Errorw("failed to add suggestion reaction",
+						"error", err,
+					)
+				}
 			}
 
-			if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-				Type: discordgo.InteractionResponseChannelMessageWithSource,
-				Data: &discordgo.InteractionResponseData{
-					Content: "Your suggestion has been sent.",
-					Flags:   1 << 6,
-				},
-			}); err != nil {
+			if err := simpleInteractionResponse(i.Interaction, "Your suggestion has been submitted."); err != nil {
 				config.Logger.Errorw("failed to respond to interaction",
 					"error", err,
 				)
 			}
 		}
 	}
+}
+
+func getSuggestionEmbed(suggestion database.Suggestion) (*discordgo.MessageEmbed, error) {
+	user, err := session.User(strconv.FormatUint(suggestion.UserID, 10))
+	if err != nil {
+		return nil, err
+	}
+
+	return &discordgo.MessageEmbed{
+		Color: 0x00adee,
+		Author: &discordgo.MessageEmbedAuthor{
+			Name:    user.String(),
+			IconURL: user.AvatarURL(""),
+		},
+		Title:       suggestion.Title,
+		Description: suggestion.Description,
+		Footer: &discordgo.MessageEmbedFooter{
+			Text: fmt.Sprintf("Suggestion #%d", suggestion.ID),
+		},
+		Timestamp: suggestion.CreatedAt.Format(time.RFC3339),
+	}, nil
 }
