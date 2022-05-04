@@ -182,9 +182,13 @@ func init() {
 
 			suggestionEmbed, err := getSuggestionEmbed(suggestion)
 			if err != nil {
-				if err := simpleInteractionResponse(i.Interaction, "Failed to create suggestion embed."); err != nil {
-					config.Logger.Errorw("failed to respond to interaction",
-						"error", err,
+				config.Logger.Errorw("failed to create suggestion embed",
+					"error", err,
+				)
+
+				if result := database.DB.Delete(&suggestion); result.Error != nil {
+					config.Logger.Errorw("failed to soft delete suggestion",
+						"error", result.Error,
 					)
 				}
 				return
@@ -195,6 +199,12 @@ func init() {
 				config.Logger.Errorw("failed to send suggestion message",
 					"error", err,
 				)
+
+				if result := database.DB.Delete(&suggestion); result.Error != nil {
+					config.Logger.Errorw("failed to soft delete suggestion",
+						"error", result.Error,
+					)
+				}
 				return
 			}
 
@@ -241,7 +251,7 @@ func init() {
 
 			var suggestion database.Suggestion
 			if result := database.DB.Where("guild_id = ? AND channel_id = ? AND message_id = ?", reaction.GuildID, reaction.ChannelID, reaction.MessageID).First(&suggestion); result.Error != nil {
-				if result.Error != gorm.ErrRecordNotFound {
+				if !errors.Is(result.Error, gorm.ErrRecordNotFound) {
 					config.Logger.Errorw("failed to find suggestion",
 						"error", result.Error,
 					)
