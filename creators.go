@@ -90,13 +90,15 @@ func init() {
 											"publishedAt", video.ContentDetails.VideoPublishedAt,
 										)
 									} else {
-										for _, channelID := range config.Config.Creators.AnnounceChannels {
-											link := "https://youtu.be/" + video.ContentDetails.VideoId
-											msg := "New video from ``" + video.Snippet.ChannelTitle + "`` " + link
-											if _, err := session.ChannelMessageSend(channelID, msg); err != nil {
-												config.Logger.Errorw("failed to send message",
-													"error", err,
-												)
+										link := "https://youtu.be/" + video.ContentDetails.VideoId
+										msg := "New video from ``" + video.Snippet.ChannelTitle + "`` " + link
+										for _, channels := range config.Config.Creators.GuildChannels {
+											for _, channelID := range channels {
+												if _, err := session.ChannelMessageSend(channelID, msg); err != nil {
+													config.Logger.Errorw("failed to send message",
+														"error", err,
+													)
+												}
 											}
 										}
 									}
@@ -123,6 +125,7 @@ func init() {
 	}, once: true})
 
 	commands["creators"] = command{
+		guilds: creatorsGuilds(),
 		command: &discordgo.ApplicationCommand{
 			Description: "Interact with the content creators system",
 			Options: []*discordgo.ApplicationCommandOption{

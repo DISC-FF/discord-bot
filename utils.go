@@ -29,3 +29,11 @@ func strExists(array []string, str string) bool {
 	}
 	return false
 }
+
+func creatorsGuilds() []string {
+	var guilds []string
+	for guild := range config.Config.Creators.GuildChannels {
+		guilds = append(guilds, guild)
+	}
+	return guilds
+}

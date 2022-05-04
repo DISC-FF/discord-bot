@@ -27,9 +27,9 @@ type (
 	}
 
 	creators struct {
-		YouTubeApiKey    string
-		AnnounceChannels []string
-		SearchCriteria   []string
+		YouTubeApiKey  string
+		SearchCriteria []string
+		GuildChannels  map[string][]string
 	}
 
 	suggestions struct {
