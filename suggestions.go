@@ -202,7 +202,11 @@ func init() {
 
 			userID, _ := strconv.ParseUint(match[1], 10, 64)
 			guildID, _ := strconv.ParseUint(i.GuildID, 10, 64)
-			suggestion := database.Suggestion{Title: title, Description: description, UserID: userID, GuildID: guildID, ChannelID: nil, MessageID: nil}
+			suggestion := database.Suggestion{
+				Title: title, Description: description,
+				UserID: userID, GuildID: guildID, ChannelID: nil, MessageID: nil,
+				UpdatedAt: time.Now(), CreatedAt: time.Now(),
+			}
 			if result := database.DB.Create(&suggestion); result.Error != nil {
 				config.Logger.Errorw("failed to create suggestion",
 					"error", result.Error,
