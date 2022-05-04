@@ -37,3 +37,11 @@ func creatorsGuilds() []string {
 	}
 	return guilds
 }
+
+func suggestionsGuilds() []string {
+	var guilds []string
+	for guild := range config.Config.Suggestions {
+		guilds = append(guilds, guild)
+	}
+	return guilds
+}

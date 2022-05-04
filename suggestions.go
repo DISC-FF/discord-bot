@@ -39,6 +39,7 @@ func init() {
 	}})
 
 	commands["suggestions"] = command{
+		guilds: suggestionsGuilds(),
 		command: &discordgo.ApplicationCommand{
 			Description: "Interact with the suggestions system",
 			Options: []*discordgo.ApplicationCommandOption{
