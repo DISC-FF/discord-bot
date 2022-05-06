@@ -30,39 +30,6 @@ func strExists(array []string, str string) bool {
 	return false
 }
 
-func creatorsGuilds() []string {
-	var guilds []string
-	for guild := range config.Config.Creators.GuildChannels {
-		guilds = append(guilds, guild)
-	}
-	return guilds
-}
-
-func suggestionsGuilds() []string {
-	var guilds []string
-	for guild := range config.Config.Suggestions {
-		guilds = append(guilds, guild)
-	}
-	return guilds
-}
-
-func isSuggestionAdmin(sConfig config.Suggestions, member *discordgo.Member) bool {
-	for _, mRole := range member.Roles {
-		for _, aRole := range sConfig.Admins.Roles {
-			if mRole == aRole {
-				return true
-			}
-		}
-	}
-
-	for _, aUser := range sConfig.Admins.Users {
-		if aUser == member.User.ID {
-			return true
-		}
-	}
-	return false
-}
-
 func simpleInteractionResponse(i *discordgo.Interaction, message string) error {
 	return session.InteractionRespond(i, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseChannelMessageWithSource,

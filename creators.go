@@ -335,3 +335,11 @@ func getYTChannel(ytChannelID string) (*youtube.Channel, error) {
 		}
 	}
 }
+
+func creatorsGuilds() []string {
+	var guilds []string
+	for guild := range config.Config.Creators.GuildChannels {
+		guilds = append(guilds, guild)
+	}
+	return guilds
+}

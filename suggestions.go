@@ -259,15 +259,7 @@ func init() {
 				return
 			}
 
-			isVoteReaction := false
-			for _, emote := range sConfig.VoteReactions {
-				if emote.ID == reaction.Emoji.ID {
-					isVoteReaction = true
-					break
-				}
-			}
-
-			if !isVoteReaction {
+			if !isVoteReaction(sConfig, reaction.Emoji) {
 				if err := s.MessageReactionRemove(reaction.ChannelID, reaction.MessageID, reaction.Emoji.APIName(), reaction.UserID); err != nil {
 					config.Logger.Errorw("failed to remove message reaction",
 						"error", err,
@@ -307,4 +299,38 @@ func getSuggestionEmbed(suggestion database.Suggestion) (*discordgo.MessageEmbed
 		},
 		Timestamp: suggestion.CreatedAt.Format(time.RFC3339),
 	}, nil
+}
+
+func suggestionsGuilds() []string {
+	var guilds []string
+	for guild := range config.Config.Suggestions {
+		guilds = append(guilds, guild)
+	}
+	return guilds
+}
+
+func isVoteReaction(sConfig config.Suggestions, emoji discordgo.Emoji) bool {
+	for _, emote := range sConfig.VoteReactions {
+		if emote.ID == emoji.ID {
+			return true
+		}
+	}
+	return false
+}
+
+func isSuggestionAdmin(sConfig config.Suggestions, member *discordgo.Member) bool {
+	for _, mRole := range member.Roles {
+		for _, aRole := range sConfig.Admins.Roles {
+			if mRole == aRole {
+				return true
+			}
+		}
+	}
+
+	for _, aUser := range sConfig.Admins.Users {
+		if aUser == member.User.ID {
+			return true
+		}
+	}
+	return false
 }
