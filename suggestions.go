@@ -46,7 +46,7 @@ func init() {
 					if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 						Type: discordgo.InteractionResponseModal,
 						Data: &discordgo.InteractionResponseData{
-							CustomID: fmt.Sprintf("report_comment_%s", getUserIDFromInteraction(i.Interaction)),
+							CustomID: fmt.Sprintf("suggestion_create_%s", getUserIDFromInteraction(i.Interaction)),
 							Title:    "Create a Suggestion",
 							Components: []discordgo.MessageComponent{
 								discordgo.ActionsRow{
@@ -88,12 +88,12 @@ func init() {
 									"error", err,
 								)
 							}
-						} else {
-							config.Logger.Errorw("failed to query database",
-								"error", result.Error,
-							)
+							return
 						}
 
+						config.Logger.Errorw("failed to query database",
+							"error", result.Error,
+						)
 						return
 					}
 
@@ -133,9 +133,7 @@ func init() {
 					if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 						Type: discordgo.InteractionResponseChannelMessageWithSource,
 						Data: &discordgo.InteractionResponseData{
-							Embeds: []*discordgo.MessageEmbed{
-								suggestionEmbed,
-							},
+							Embeds:     []*discordgo.MessageEmbed{suggestionEmbed},
 							Components: components,
 							Flags:      1 << 6,
 						},
@@ -161,10 +159,11 @@ func init() {
 		},
 	}
 
-	regexComponents[regexp.MustCompile("report_comment_(\\d+)")] = func(s *discordgo.Session, i *discordgo.InteractionCreate, match []string) {
+	regexComponents[regexp.MustCompile("suggestion_create_(\\d+)")] = func(s *discordgo.Session, i *discordgo.InteractionCreate, match []string) {
 		if sConfig, ok := config.Config.Suggestions[i.GuildID]; ok {
-			title := i.ModalSubmitData().Components[0].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
-			description := i.ModalSubmitData().Components[1].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
+			modalData := i.ModalSubmitData()
+			title := modalData.Components[0].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
+			description := modalData.Components[1].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
 
 			userID, _ := strconv.ParseUint(match[1], 10, 64)
 			guildID, _ := strconv.ParseUint(i.GuildID, 10, 64)
