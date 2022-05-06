@@ -123,11 +123,17 @@ func init() {
 							})
 						}
 
-						components = append(components, discordgo.SelectMenu{
-							CustomID:    "select_suggestion_status",
-							Placeholder: "Select a new status for this suggestion",
-							Options:     options,
-						})
+						if len(options) > 0 {
+							components = append(components, discordgo.ActionsRow{
+								Components: []discordgo.MessageComponent{
+									discordgo.SelectMenu{
+										CustomID:    fmt.Sprintf("suggestion_status_%d", suggestion.ID),
+										Placeholder: "Select a new status for this suggestion",
+										Options:     options,
+									},
+								},
+							})
+						}
 					}
 
 					if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
