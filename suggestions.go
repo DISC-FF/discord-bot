@@ -58,7 +58,7 @@ func init() {
 											Label:     "Title",
 											Style:     discordgo.TextInputShort,
 											Required:  true,
-											MaxLength: 48,
+											MaxLength: 96,
 										},
 									},
 								},

@@ -21,7 +21,7 @@ type (
 	Suggestion struct {
 		ID uint64 `gorm:"primarykey"`
 
-		Title       string `gorm:"size:48;not null"`
+		Title       string `gorm:"size:96;not null"`
 		Description string `gorm:"size:512;not null"`
 		Status      Status `gorm:"type:TINYINT UNSIGNED NOT NULL;default:0"`
 
