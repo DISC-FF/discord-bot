@@ -248,6 +248,89 @@ func init() {
 		}
 	}
 
+	regexComponents[regexp.MustCompile("suggestion_status_(\\d+)")] = func(s *discordgo.Session, i *discordgo.InteractionCreate, match []string) {
+		if sConfig, ok := config.Config.Suggestions[i.GuildID]; ok {
+			statusID, _ := strconv.ParseUint(i.MessageComponentData().Values[0], 10, 64)
+			if reaction, ok := sConfig.StatusReactions[int(statusID)]; ok {
+				status := database.Status(statusID)
+
+				var suggestion database.Suggestion
+				if result := database.DB.Where("guild_id = ?", i.GuildID).First(&suggestion, match[1]); result.Error != nil {
+					if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+						if err := simpleInteractionResponse(i.Interaction, "Suggestion does not exist."); err != nil {
+							config.Logger.Errorw("failed to respond to interaction",
+								"error", err,
+							)
+						}
+						return
+					}
+
+					config.Logger.Errorw("failed to query database",
+						"error", result.Error,
+					)
+					return
+				}
+
+				oldStatus := suggestion.Status
+				if result := database.DB.Model(&suggestion).Updates(database.Suggestion{Status: status}); result.Error != nil {
+					config.Logger.Errorw("failed to update suggestion",
+						"error", result.Error,
+					)
+					return
+				}
+
+				channelID := strconv.FormatUint(*suggestion.ChannelID, 10)
+				messageID := strconv.FormatUint(*suggestion.MessageID, 10)
+
+				var embedFields []*discordgo.MessageEmbedField
+				if msg, err := s.ChannelMessage(channelID, messageID); err == nil {
+					for _, reaction := range msg.Reactions {
+						if !isVoteReaction(sConfig, *reaction.Emoji) {
+							if err := s.MessageReactionsRemoveEmoji(channelID, messageID, reaction.Emoji.APIName()); err != nil {
+								config.Logger.Errorw("failed to remove message reaction emoji",
+									"error", err,
+								)
+							}
+						} else {
+							embedFields = append(embedFields, &discordgo.MessageEmbedField{
+								Name:   reaction.Emoji.MessageFormat(),
+								Value:  fmt.Sprintf("%d", reaction.Count),
+								Inline: true,
+							})
+						}
+					}
+				}
+
+				if err := s.MessageReactionAdd(channelID, messageID, fmt.Sprintf("%s:%s", reaction.Name, reaction.ID)); err != nil {
+					config.Logger.Errorw("failed to add suggestion reaction",
+						"error", err,
+					)
+				}
+
+				var embeds []*discordgo.MessageEmbed
+				if suggestionEmbed, err := getSuggestionEmbed(suggestion); err == nil {
+					suggestionEmbed.Fields = embedFields
+					embeds = append(embeds, suggestionEmbed)
+				}
+
+				if _, err := s.ChannelMessageSendComplex(sConfig.LogChannelID, &discordgo.MessageSend{
+					Content: fmt.Sprintf("*Suggestion status changed* **|** ``%s`` **➜** ``%s``", oldStatus, status),
+					Embeds:  embeds,
+				}); err != nil {
+					config.Logger.Errorw("failed to send message",
+						"error", err,
+					)
+				}
+
+				if err := simpleInteractionResponse(i.Interaction, "Successfully changed suggestions status."); err != nil {
+					config.Logger.Errorw("failed to respond to interaction",
+						"error", err,
+					)
+				}
+			}
+		}
+	}
+
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, reaction *discordgo.MessageReactionAdd) {
 		if sConfig, ok := config.Config.Suggestions[reaction.GuildID]; ok {
 			if reaction.UserID == s.State.User.ID {
