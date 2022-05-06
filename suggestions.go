@@ -13,9 +13,11 @@ import (
 )
 
 func init() {
-	commands["suggestions"] = command{
+	commands = append(commands, &command{
 		guilds: suggestionsGuilds(),
 		command: &discordgo.ApplicationCommand{
+			Name:        "suggestions",
+			Type:        discordgo.ChatApplicationCommand,
 			Description: "Interact with the suggestions system",
 			Options: []*discordgo.ApplicationCommandOption{
 				{
@@ -163,7 +165,7 @@ func init() {
 				}
 			}
 		},
-	}
+	})
 
 	regexComponents[regexp.MustCompile("suggestion_create_(\\d+)")] = func(s *discordgo.Session, i *discordgo.InteractionCreate, match []string) {
 		if sConfig, ok := config.Config.Suggestions[i.GuildID]; ok {

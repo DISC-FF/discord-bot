@@ -41,8 +41,10 @@ func init() {
 		}
 	}, once: true})
 
-	commands["servers"] = command{
+	commands = append(commands, &command{
 		command: &discordgo.ApplicationCommand{
+			Name:        "servers",
+			Type:        discordgo.ChatApplicationCommand,
 			Description: "Get a list of servers",
 		},
 		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
@@ -108,7 +110,8 @@ func init() {
 				)
 			}
 		},
-	}
+	})
+
 	components["select_server_info"] = func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		server := i.MessageComponentData().Values[0]
 		if serverInfo, playerInfo, err := getServerQueryCache(server); err == nil {

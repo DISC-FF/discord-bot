@@ -124,9 +124,11 @@ func init() {
 		}
 	}, once: true})
 
-	commands["creators"] = command{
+	commands = append(commands, &command{
 		guilds: creatorsGuilds(),
 		command: &discordgo.ApplicationCommand{
+			Name:        "creators",
+			Type:        discordgo.ChatApplicationCommand,
 			Description: "Interact with the content creators system",
 			Options: []*discordgo.ApplicationCommandOption{
 				{
@@ -258,7 +260,7 @@ func init() {
 				}
 			}
 		},
-	}
+	})
 
 	components["select_youtuber_info"] = func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		ytChannelID := i.MessageComponentData().Values[0]

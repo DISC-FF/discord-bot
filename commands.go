@@ -13,9 +13,11 @@ type command struct {
 }
 
 var (
-	commands = map[string]command{
-		"button": {
+	commands = []*command{
+		{
 			command: &discordgo.ApplicationCommand{
+				Name:        "button",
+				Type:        discordgo.ChatApplicationCommand,
 				Description: "Press the button if you got courage",
 			},
 			handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
@@ -54,7 +56,7 @@ func init() {
 		for _, guild := range s.State.Guilds {
 			if guildCmds, err := s.ApplicationCommands(config.Config.Bot.AppID, guild.ID); err == nil {
 				for _, guildCmd := range guildCmds {
-					if cmd, ok := commands[guildCmd.Name]; !ok || len(cmd.guilds) == 0 || !strExists(cmd.guilds, guild.ID) {
+					if cmd := getCommand(guildCmd.Name); cmd != nil || len(cmd.guilds) == 0 || !strExists(cmd.guilds, guild.ID) {
 						if err := s.ApplicationCommandDelete(config.Config.Bot.AppID, guild.ID, guildCmd.ID); err != nil {
 							config.Logger.Errorw("failed to delete application command",
 								"command", guildCmd.Name,
@@ -65,9 +67,8 @@ func init() {
 				}
 			}
 
-			for name, cmd := range commands {
+			for _, cmd := range commands {
 				if len(cmd.guilds) > 0 && strExists(cmd.guilds, guild.ID) {
-					cmd.command.Name = name
 					if _, err := s.ApplicationCommandCreate(config.Config.Bot.AppID, guild.ID, cmd.command); err != nil {
 						config.Logger.Errorw("failed to create application command",
 							"command", cmd.command.Name,
@@ -81,7 +82,7 @@ func init() {
 		// Global application commands
 		if globalCmds, err := s.ApplicationCommands(config.Config.Bot.AppID, ""); err == nil {
 			for _, globalCmd := range globalCmds {
-				if cmd, ok := commands[globalCmd.Name]; !ok || len(cmd.guilds) > 0 {
+				if cmd := getCommand(globalCmd.Name); cmd != nil || len(cmd.guilds) > 0 {
 					if err := s.ApplicationCommandDelete(config.Config.Bot.AppID, "", globalCmd.ID); err != nil {
 						config.Logger.Errorw("failed to delete application command",
 							"command", globalCmd.Name,
@@ -92,8 +93,7 @@ func init() {
 			}
 		}
 
-		for name, cmd := range commands {
-			cmd.command.Name = name
+		for _, cmd := range commands {
 			if len(cmd.guilds) == 0 {
 				if _, err := s.ApplicationCommandCreate(config.Config.Bot.AppID, "", cmd.command); err != nil {
 					config.Logger.Errorw("failed to create application command",
@@ -108,8 +108,9 @@ func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		switch i.Type {
 		case discordgo.InteractionApplicationCommand, discordgo.InteractionApplicationCommandAutocomplete:
-			if command, ok := commands[i.ApplicationCommandData().Name]; ok {
-				command.handler(s, i)
+			if cmd := getCommand(i.ApplicationCommandData().Name); cmd != nil {
+				cmd.handler(s, i)
+				break
 			}
 		case discordgo.InteractionMessageComponent:
 			customID := i.MessageComponentData().CustomID
@@ -139,4 +140,13 @@ func init() {
 			}
 		}
 	}})
+}
+
+func getCommand(name string) *command {
+	for _, cmd := range commands {
+		if cmd.command.Name == name {
+			return cmd
+		}
+	}
+	return nil
 }
