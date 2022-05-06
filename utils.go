@@ -5,11 +5,15 @@ import (
 	"github.com/bwmarrin/discordgo"
 )
 
-func getUserIDFromInteraction(i *discordgo.Interaction) string {
+func getUserFromInteraction(i *discordgo.Interaction) *discordgo.User {
 	if i.Member != nil {
-		return i.Member.User.ID
+		return i.Member.User
 	}
-	return i.User.ID
+	return i.User
+}
+
+func getUserIDFromInteraction(i *discordgo.Interaction) string {
+	return getUserFromInteraction(i).ID
 }
 
 func isGlobalAdmin(userID string) bool {
