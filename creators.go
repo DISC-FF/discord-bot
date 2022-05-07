@@ -200,7 +200,7 @@ func init() {
 					)
 				}
 			case "dump":
-				if !isGlobalAdmin(getUserIDFromInteraction(i.Interaction)) {
+				if !isAdmin(i.Interaction, nil) {
 					if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 						Type: discordgo.InteractionResponseChannelMessageWithSource,
 						Data: &discordgo.InteractionResponseData{

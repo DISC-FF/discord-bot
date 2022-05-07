@@ -16,13 +16,48 @@ func getUserIDFromInteraction(i *discordgo.Interaction) string {
 	return getUserFromInteraction(i).ID
 }
 
-func isGlobalAdmin(userID string) bool {
-	for _, a := range config.Config.Admins {
-		if a == userID {
+func isUserInMentions(user *discordgo.User, mentions *config.Mentions) bool {
+	if user == nil || mentions == nil {
+		return false
+	}
+
+	for _, mentionUser := range mentions.Users {
+		if mentionUser == user.ID {
 			return true
 		}
 	}
 	return false
+}
+
+func isInMentions(member *discordgo.Member, mentions *config.Mentions) bool {
+	if member == nil || mentions == nil {
+		return false
+	}
+
+	for _, memberRole := range member.Roles {
+		for _, mentionRole := range mentions.Roles {
+			if memberRole == mentionRole {
+				return true
+			}
+		}
+	}
+
+	return isUserInMentions(member.User, mentions)
+}
+
+func isBotAdmin(member *discordgo.Member) bool {
+	return isInMentions(member, &config.Config.Bot.Admins)
+}
+
+func isUserBotAdmin(user *discordgo.User) bool {
+	return isUserInMentions(user, &config.Config.Bot.Admins)
+}
+
+func isAdmin(i *discordgo.Interaction, featureAdmins *config.Mentions) bool {
+	if i.Member != nil {
+		return isBotAdmin(i.Member) || isInMentions(i.Member, featureAdmins)
+	}
+	return isUserBotAdmin(i.User) || isUserInMentions(i.User, featureAdmins)
 }
 
 func strExists(array []string, str string) bool {

@@ -12,21 +12,21 @@ type (
 	config struct {
 		Debug         bool
 		Database      string
-		Bot           bot
-		Admins        []string
+		Bot           Bot
 		Servers       []string
 		EmojiChannels []string
-		Creators      creators
+		Creators      Creators
 		Suggestions   map[string]Suggestions
 		Logger        logger
 	}
 
-	bot struct {
-		Token string
-		AppID string
+	Bot struct {
+		Token  string
+		AppID  string
+		Admins Mentions
 	}
 
-	creators struct {
+	Creators struct {
 		YouTubeApiKey  string
 		SearchCriteria []string
 		GuildChannels  map[string][]string
@@ -35,17 +35,17 @@ type (
 	Suggestions struct {
 		PostChannelID   string
 		LogChannelID    string
-		Admins          mentions
-		VoteReactions   []emote
-		StatusReactions map[int]emote
+		Admins          Mentions
+		VoteReactions   []Emote
+		StatusReactions map[int]Emote
 	}
 
-	mentions struct {
+	Mentions struct {
 		Users []string
 		Roles []string
 	}
 
-	emote struct {
+	Emote struct {
 		ID   string
 		Name string
 	}

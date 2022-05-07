@@ -110,7 +110,7 @@ func init() {
 					}
 
 					var components []discordgo.MessageComponent
-					if isSuggestionAdmin(sConfig, i.Interaction.Member) {
+					if isAdmin(i.Interaction, &sConfig.Admins) {
 						var options []discordgo.SelectMenuOption
 						for id, reaction := range sConfig.StatusReactions {
 							status := database.Status(id)
