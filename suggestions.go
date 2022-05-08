@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -170,8 +171,16 @@ func init() {
 	components["suggestion_create"] = func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		if sConfig, ok := config.Config.Suggestions[i.GuildID]; ok {
 			modalData := i.ModalSubmitData()
+
 			title := modalData.Components[0].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
+			if title = strings.Trim(title, " "); title == "" {
+				return
+			}
+
 			description := modalData.Components[1].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
+			if description = strings.Trim(description, " "); description == "" {
+				return
+			}
 
 			userID, _ := strconv.ParseUint(getUserIDFromInteraction(i.Interaction), 10, 64)
 			guildID, _ := strconv.ParseUint(i.GuildID, 10, 64)
