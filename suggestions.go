@@ -315,15 +315,17 @@ func init() {
 					embeds = append(embeds, suggestionEmbed)
 				}
 
-				user := getUserFromInteraction(i.Interaction)
-				if _, err := s.ChannelMessageSendComplex(sConfig.LogChannelID, &discordgo.MessageSend{
-					Content:         fmt.Sprintf("*%s changed suggestion status* **|** ``%s`` **➜** ``%s``", user.Mention(), oldStatus, status),
-					Embeds:          embeds,
-					AllowedMentions: &discordgo.MessageAllowedMentions{},
-				}); err != nil {
-					config.Logger.Errorw("failed to send message",
-						"error", err,
-					)
+				if sConfig.LogChannelID != "" {
+					user := getUserFromInteraction(i.Interaction)
+					if _, err := s.ChannelMessageSendComplex(sConfig.LogChannelID, &discordgo.MessageSend{
+						Content:         fmt.Sprintf("*%s changed suggestion #%d status* **|** ``%s`` **➜** ``%s``", user.Mention(), suggestion.ID, oldStatus, status),
+						Embeds:          embeds,
+						AllowedMentions: &discordgo.MessageAllowedMentions{},
+					}); err != nil {
+						config.Logger.Errorw("failed to send channel message",
+							"error", err,
+						)
+					}
 				}
 
 				if err := simpleInteractionResponse(i.Interaction, "Successfully changed suggestions status."); err != nil {
