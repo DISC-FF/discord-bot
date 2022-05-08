@@ -411,20 +411,3 @@ func isVoteReaction(sConfig config.Suggestions, emoji discordgo.Emoji) bool {
 	}
 	return false
 }
-
-func isSuggestionAdmin(sConfig config.Suggestions, member *discordgo.Member) bool {
-	for _, mRole := range member.Roles {
-		for _, aRole := range sConfig.Admins.Roles {
-			if mRole == aRole {
-				return true
-			}
-		}
-	}
-
-	for _, aUser := range sConfig.Admins.Users {
-		if aUser == member.User.ID {
-			return true
-		}
-	}
-	return false
-}
