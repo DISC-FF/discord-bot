@@ -201,13 +201,7 @@ func init() {
 				}
 			case "dump":
 				if !isAdmin(i.Interaction, nil) {
-					if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-						Type: discordgo.InteractionResponseChannelMessageWithSource,
-						Data: &discordgo.InteractionResponseData{
-							Content: "Oops, something gone wrong.\nYou don't have permission to run this command.",
-							Flags:   1 << 6,
-						},
-					}); err != nil {
+					if err := interactionRespond(i.Interaction, "Oops, something gone wrong.\nYou don't have permission to run this command."); err != nil {
 						config.Logger.Errorw("failed to respond to interaction",
 							"error", err,
 						)
@@ -247,13 +241,7 @@ func init() {
 					)
 				}
 			default:
-				if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-					Type: discordgo.InteractionResponseChannelMessageWithSource,
-					Data: &discordgo.InteractionResponseData{
-						Content: "Oops, something gone wrong.\nHol' up, you aren't supposed to see this message.",
-						Flags:   1 << 6,
-					},
-				}); err != nil {
+				if err := interactionRespond(i.Interaction, "Oops, something gone wrong.\nHol' up, you aren't supposed to see this message."); err != nil {
 					config.Logger.Errorw("failed to respond to interaction",
 						"error", err,
 					)

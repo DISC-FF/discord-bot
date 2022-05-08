@@ -86,7 +86,7 @@ func init() {
 					var suggestion database.Suggestion
 					if result := database.DB.Where("guild_id = ?", i.GuildID).First(&suggestion, applicationCommandData.Options[0].UintValue()); result.Error != nil {
 						if errors.Is(result.Error, gorm.ErrRecordNotFound) {
-							if err := simpleInteractionResponse(i.Interaction, "Suggestion does not exist."); err != nil {
+							if err := interactionRespond(i.Interaction, "Suggestion does not exist."); err != nil {
 								config.Logger.Errorw("failed to respond to interaction",
 									"error", err,
 								)
@@ -102,7 +102,7 @@ func init() {
 
 					suggestionEmbed, err := getSuggestionEmbed(suggestion)
 					if err != nil {
-						if err := simpleInteractionResponse(i.Interaction, "Failed to create suggestion embed."); err != nil {
+						if err := interactionRespond(i.Interaction, "Failed to create suggestion embed."); err != nil {
 							config.Logger.Errorw("failed to respond to interaction",
 								"error", err,
 							)
@@ -152,14 +152,14 @@ func init() {
 						)
 					}
 				default:
-					if err := simpleInteractionResponse(i.Interaction, "Oops, something gone wrong.\nHol' up, you aren't supposed to see this message."); err != nil {
+					if err := interactionRespond(i.Interaction, "Oops, something gone wrong.\nHol' up, you aren't supposed to see this message."); err != nil {
 						config.Logger.Errorw("failed to respond to interaction",
 							"error", err,
 						)
 					}
 				}
 			} else {
-				if err := simpleInteractionResponse(i.Interaction, "Suggestions aren't enabled on this guild."); err != nil {
+				if err := interactionRespond(i.Interaction, "Suggestions aren't enabled on this guild."); err != nil {
 					config.Logger.Errorw("failed to respond to interaction",
 						"error", err,
 					)
@@ -251,7 +251,7 @@ func init() {
 				}
 			}
 
-			if err := simpleInteractionResponse(i.Interaction, "Your suggestion has been submitted."); err != nil {
+			if err := interactionRespond(i.Interaction, "Your suggestion has been submitted."); err != nil {
 				config.Logger.Errorw("failed to respond to interaction",
 					"error", err,
 				)
@@ -268,7 +268,7 @@ func init() {
 				var suggestion database.Suggestion
 				if result := database.DB.Where("guild_id = ?", i.GuildID).First(&suggestion, match[1]); result.Error != nil {
 					if errors.Is(result.Error, gorm.ErrRecordNotFound) {
-						if err := simpleInteractionResponse(i.Interaction, "Suggestion does not exist."); err != nil {
+						if err := interactionRespond(i.Interaction, "Suggestion does not exist."); err != nil {
 							config.Logger.Errorw("failed to respond to interaction",
 								"error", err,
 							)
@@ -337,7 +337,7 @@ func init() {
 					}
 				}
 
-				if err := simpleInteractionResponse(i.Interaction, "Successfully changed suggestions status."); err != nil {
+				if err := interactionRespond(i.Interaction, "Successfully changed suggestions status."); err != nil {
 					config.Logger.Errorw("failed to respond to interaction",
 						"error", err,
 					)

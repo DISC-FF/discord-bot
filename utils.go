@@ -69,7 +69,7 @@ func strExists(array []string, str string) bool {
 	return false
 }
 
-func simpleInteractionResponse(i *discordgo.Interaction, message string) error {
+func interactionRespond(i *discordgo.Interaction, message string) error {
 	return session.InteractionRespond(i, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseChannelMessageWithSource,
 		Data: &discordgo.InteractionResponseData{

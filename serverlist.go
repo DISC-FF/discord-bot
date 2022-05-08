@@ -73,13 +73,7 @@ func init() {
 			}
 
 			if len(options) == 0 {
-				if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-					Type: discordgo.InteractionResponseChannelMessageWithSource,
-					Data: &discordgo.InteractionResponseData{
-						Content: "Oops, something gone wrong.\nHol' up, you aren't supposed to see this message.",
-						Flags:   1 << 6,
-					},
-				}); err != nil {
+				if err := interactionRespond(i.Interaction, "Oops, something gone wrong.\nHol' up, you aren't supposed to see this message."); err != nil {
 					config.Logger.Errorw("failed to respond to interaction",
 						"error", err,
 					)
