@@ -48,7 +48,7 @@ func init() {
 					if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 						Type: discordgo.InteractionResponseModal,
 						Data: &discordgo.InteractionResponseData{
-							CustomID: fmt.Sprintf("suggestion_create_%s", getUserIDFromInteraction(i.Interaction)),
+							CustomID: "suggestion_create",
 							Title:    "Create a Suggestion",
 							Components: []discordgo.MessageComponent{
 								discordgo.ActionsRow{
@@ -167,13 +167,13 @@ func init() {
 		},
 	})
 
-	regexComponents[regexp.MustCompile("suggestion_create_(\\d+)")] = func(s *discordgo.Session, i *discordgo.InteractionCreate, match []string) {
+	components["suggestion_create"] = func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		if sConfig, ok := config.Config.Suggestions[i.GuildID]; ok {
 			modalData := i.ModalSubmitData()
 			title := modalData.Components[0].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
 			description := modalData.Components[1].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
 
-			userID, _ := strconv.ParseUint(match[1], 10, 64)
+			userID, _ := strconv.ParseUint(getUserIDFromInteraction(i.Interaction), 10, 64)
 			guildID, _ := strconv.ParseUint(i.GuildID, 10, 64)
 			suggestion := database.Suggestion{
 				Title: title, Description: description,
