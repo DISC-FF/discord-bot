@@ -27,6 +27,19 @@ func init() {
 					Type:        discordgo.ApplicationCommandOptionSubCommand,
 				},
 				{
+					Name:        "edit",
+					Description: "Edit a suggestion",
+					Type:        discordgo.ApplicationCommandOptionSubCommand,
+					Options: []*discordgo.ApplicationCommandOption{
+						{
+							Name:        "suggestion",
+							Description: "Suggestion ID",
+							Type:        discordgo.ApplicationCommandOptionInteger,
+							Required:    true,
+						},
+					},
+				},
+				{
 					Name:        "view",
 					Description: "View a suggestion",
 					Type:        discordgo.ApplicationCommandOptionSubCommand,
@@ -72,6 +85,71 @@ func init() {
 											Required:  true,
 											MinLength: 16,
 											MaxLength: 512,
+										},
+									},
+								},
+							},
+						},
+					}); err != nil {
+						config.Logger.Errorw("failed to respond to interaction",
+							"error", err,
+						)
+					}
+				case "edit":
+					if !isAdmin(i.Interaction, &sConfig.Admins) {
+						if err := interactionRespond(i.Interaction, "Oops, something gone wrong.\nYou don't have permission to run this command."); err != nil {
+							config.Logger.Errorw("failed to respond to interaction",
+								"error", err,
+							)
+						}
+						return
+					}
+
+					var suggestion database.Suggestion
+					if result := database.DB.Where("guild_id = ?", i.GuildID).First(&suggestion, applicationCommandData.Options[0].UintValue()); result.Error != nil {
+						if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+							if err := interactionRespond(i.Interaction, "Suggestion does not exist."); err != nil {
+								config.Logger.Errorw("failed to respond to interaction",
+									"error", err,
+								)
+							}
+							return
+						}
+
+						config.Logger.Errorw("failed to query database",
+							"error", result.Error,
+						)
+						return
+					}
+
+					if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+						Type: discordgo.InteractionResponseModal,
+						Data: &discordgo.InteractionResponseData{
+							CustomID: fmt.Sprintf("suggestion_edit_%d", suggestion.ID),
+							Title:    "Edit a Suggestion",
+							Components: []discordgo.MessageComponent{
+								discordgo.ActionsRow{
+									Components: []discordgo.MessageComponent{
+										discordgo.TextInput{
+											CustomID:  "title",
+											Label:     "Title",
+											Style:     discordgo.TextInputShort,
+											Required:  true,
+											MaxLength: 96,
+											Value:     suggestion.Title,
+										},
+									},
+								},
+								discordgo.ActionsRow{
+									Components: []discordgo.MessageComponent{
+										discordgo.TextInput{
+											CustomID:  "description",
+											Label:     "Describe your suggestion",
+											Style:     discordgo.TextInputParagraph,
+											Required:  true,
+											MinLength: 16,
+											MaxLength: 512,
+											Value:     suggestion.Description,
 										},
 									},
 								},
@@ -252,6 +330,79 @@ func init() {
 			}
 
 			if err := interactionRespond(i.Interaction, "Your suggestion has been submitted."); err != nil {
+				config.Logger.Errorw("failed to respond to interaction",
+					"error", err,
+				)
+			}
+		}
+	}
+
+	regexComponents[regexp.MustCompile("suggestion_edit_(\\d+)")] = func(s *discordgo.Session, i *discordgo.InteractionCreate, match []string) {
+		if sConfig, ok := config.Config.Suggestions[i.GuildID]; ok {
+			modalData := i.ModalSubmitData()
+
+			title := modalData.Components[0].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
+			if title = strings.Trim(title, " "); title == "" {
+				return
+			}
+
+			description := modalData.Components[1].(*discordgo.ActionsRow).Components[0].(*discordgo.TextInput).Value
+			if description = strings.Trim(description, " "); description == "" {
+				return
+			}
+
+			var suggestion database.Suggestion
+			if result := database.DB.Where("guild_id = ?", i.GuildID).First(&suggestion, match[1]); result.Error != nil {
+				if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+					if err := interactionRespond(i.Interaction, "Suggestion does not exist."); err != nil {
+						config.Logger.Errorw("failed to respond to interaction",
+							"error", err,
+						)
+					}
+					return
+				}
+
+				config.Logger.Errorw("failed to query database",
+					"error", result.Error,
+				)
+				return
+			}
+
+			if result := database.DB.Model(&suggestion).Updates(database.Suggestion{
+				Title: title, Description: description,
+			}); result.Error != nil {
+				config.Logger.Errorw("failed to query database",
+					"error", result.Error,
+				)
+				return
+			}
+
+			if suggestionEmbed, err := getSuggestionEmbed(suggestion); err == nil {
+				if _, err := s.ChannelMessageEditComplex(&discordgo.MessageEdit{
+					Embeds:  []*discordgo.MessageEmbed{suggestionEmbed},
+					ID:      strconv.FormatUint(*suggestion.MessageID, 10),
+					Channel: strconv.FormatUint(*suggestion.ChannelID, 10),
+				}); err != nil {
+					config.Logger.Errorw("failed to edit channel message",
+						"error", err,
+					)
+				}
+			}
+
+			if sConfig.LogChannelID != "" {
+				user := getUserFromInteraction(i.Interaction)
+				msgLink := fmt.Sprintf("https://discord.com/channels/%d/%d/%d", suggestion.GuildID, *suggestion.ChannelID, *suggestion.MessageID)
+				if _, err := s.ChannelMessageSendComplex(sConfig.LogChannelID, &discordgo.MessageSend{
+					Content:         fmt.Sprintf("*%s edited suggestion #%d:*\n%s", user.Mention(), suggestion.ID, msgLink),
+					AllowedMentions: &discordgo.MessageAllowedMentions{},
+				}); err != nil {
+					config.Logger.Errorw("failed to send channel message",
+						"error", err,
+					)
+				}
+			}
+
+			if err := interactionRespond(i.Interaction, "The suggestion has been edited."); err != nil {
 				config.Logger.Errorw("failed to respond to interaction",
 					"error", err,
 				)
