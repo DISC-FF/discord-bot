@@ -246,6 +246,109 @@ func init() {
 		},
 	})
 
+	for guildID, sConfig := range config.Config.Suggestions {
+		for statusID, reaction := range sConfig.StatusReactions {
+			status := database.Status(statusID)
+			commands = append(commands, &command{
+				guilds: []string{guildID},
+				command: &discordgo.ApplicationCommand{
+					Name: status.String(),
+					Type: discordgo.MessageApplicationCommand,
+				},
+				handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
+					if !isAdmin(i.Interaction, &sConfig.Admins) {
+						if err := interactionRespond(i.Interaction, "Oops, something gone wrong.\nYou don't have permission to run this command."); err != nil {
+							config.Logger.Errorw("failed to respond to interaction",
+								"error", err,
+							)
+						}
+						return
+					}
+
+					for _, msg := range i.ApplicationCommandData().Resolved.Messages {
+						var suggestion database.Suggestion
+						if result := database.DB.Where("guild_id = ? AND channel_id = ? AND message_id = ?", i.GuildID, msg.ChannelID, msg.ID).First(&suggestion); result.Error != nil {
+							if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+								if err := interactionRespond(i.Interaction, "This message is not a suggestion."); err != nil {
+									config.Logger.Errorw("failed to respond to interaction",
+										"error", err,
+									)
+								}
+								return
+							}
+
+							config.Logger.Errorw("failed to query database",
+								"error", result.Error,
+							)
+							return
+						}
+
+						oldStatus := suggestion.Status
+						if result := database.DB.Model(&suggestion).Updates(database.Suggestion{Status: status}); result.Error != nil {
+							config.Logger.Errorw("failed to update suggestion",
+								"error", result.Error,
+							)
+							return
+						}
+
+						channelID := strconv.FormatUint(*suggestion.ChannelID, 10)
+						messageID := strconv.FormatUint(*suggestion.MessageID, 10)
+
+						var embedFields []*discordgo.MessageEmbedField
+						if msg, err := s.ChannelMessage(channelID, messageID); err == nil {
+							for _, reaction := range msg.Reactions {
+								if !isVoteReaction(sConfig, *reaction.Emoji) {
+									if err := s.MessageReactionsRemoveEmoji(channelID, messageID, reaction.Emoji.APIName()); err != nil {
+										config.Logger.Errorw("failed to remove message reaction emoji",
+											"error", err,
+										)
+									}
+								} else {
+									embedFields = append(embedFields, &discordgo.MessageEmbedField{
+										Name:   reaction.Emoji.MessageFormat(),
+										Value:  fmt.Sprintf("%d", reaction.Count),
+										Inline: true,
+									})
+								}
+							}
+						}
+
+						if err := s.MessageReactionAdd(channelID, messageID, fmt.Sprintf("%s:%s", reaction.Name, reaction.ID)); err != nil {
+							config.Logger.Errorw("failed to add suggestion reaction",
+								"error", err,
+							)
+						}
+
+						var embeds []*discordgo.MessageEmbed
+						if suggestionEmbed, err := getSuggestionEmbed(suggestion); err == nil {
+							suggestionEmbed.Fields = embedFields
+							embeds = append(embeds, suggestionEmbed)
+						}
+
+						if sConfig.LogChannelID != "" {
+							user := getUserFromInteraction(i.Interaction)
+							if _, err := s.ChannelMessageSendComplex(sConfig.LogChannelID, &discordgo.MessageSend{
+								Content:         fmt.Sprintf("*%s changed suggestion status* **|** ``%s`` **➜** ``%s``", user.Mention(), oldStatus, status),
+								Embeds:          embeds,
+								AllowedMentions: &discordgo.MessageAllowedMentions{},
+							}); err != nil {
+								config.Logger.Errorw("failed to send message",
+									"error", err,
+								)
+							}
+						}
+
+						if err := interactionRespond(i.Interaction, "Successfully changed suggestions status."); err != nil {
+							config.Logger.Errorw("failed to respond to interaction",
+								"error", err,
+							)
+						}
+					}
+				},
+			})
+		}
+	}
+
 	components["suggestion_create"] = func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		if sConfig, ok := config.Config.Suggestions[i.GuildID]; ok {
 			modalData := i.ModalSubmitData()
