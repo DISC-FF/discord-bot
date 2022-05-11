@@ -1,7 +1,7 @@
 package main
 
 import (
-	discffbot "github.com/DISC-FF/discord-bot"
+	"github.com/DISC-FF/discord-bot"
 	"github.com/DISC-FF/discord-bot/config"
 	"os"
 	"os/signal"
