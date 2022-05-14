@@ -45,7 +45,7 @@ func init() {
 		command: &discordgo.ApplicationCommand{
 			Name:        "servers",
 			Type:        discordgo.ChatApplicationCommand,
-			Description: "Get a list of servers",
+			Description: "Get a list of DISC-FF servers",
 		},
 		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 			var options []discordgo.SelectMenuOption

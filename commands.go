@@ -18,7 +18,7 @@ var (
 			command: &discordgo.ApplicationCommand{
 				Name:        "button",
 				Type:        discordgo.ChatApplicationCommand,
-				Description: "Press the button if you got courage",
+				Description: "Press the button if you dare",
 			},
 			handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 				if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
