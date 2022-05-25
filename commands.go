@@ -56,7 +56,7 @@ func init() {
 		for _, guild := range s.State.Guilds {
 			if guildCmds, err := s.ApplicationCommands(config.Config.Bot.AppID, guild.ID); err == nil {
 				for _, guildCmd := range guildCmds {
-					if cmd := getCommand(guildCmd.Name); cmd != nil || len(cmd.guilds) == 0 || !strExists(cmd.guilds, guild.ID) {
+					if cmd := getCommand(guildCmd.Name, guild.ID); cmd == nil {
 						if err := s.ApplicationCommandDelete(config.Config.Bot.AppID, guild.ID, guildCmd.ID); err != nil {
 							config.Logger.Errorw("failed to delete application command",
 								"command", guildCmd.Name,
@@ -82,7 +82,7 @@ func init() {
 		// Global application commands
 		if globalCmds, err := s.ApplicationCommands(config.Config.Bot.AppID, ""); err == nil {
 			for _, globalCmd := range globalCmds {
-				if cmd := getCommand(globalCmd.Name); cmd != nil || len(cmd.guilds) > 0 {
+				if cmd := getCommand(globalCmd.Name, ""); cmd == nil || len(cmd.guilds) > 0 {
 					if err := s.ApplicationCommandDelete(config.Config.Bot.AppID, "", globalCmd.ID); err != nil {
 						config.Logger.Errorw("failed to delete application command",
 							"command", globalCmd.Name,
@@ -108,7 +108,7 @@ func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		switch i.Type {
 		case discordgo.InteractionApplicationCommand, discordgo.InteractionApplicationCommandAutocomplete:
-			if cmd := getCommand(i.ApplicationCommandData().Name); cmd != nil {
+			if cmd := getCommand(i.ApplicationCommandData().Name, i.GuildID); cmd != nil {
 				cmd.handler(s, i)
 				break
 			}
@@ -142,10 +142,18 @@ func init() {
 	}})
 }
 
-func getCommand(name string) *command {
+func getCommand(name string, guildID string) *command {
 	for _, cmd := range commands {
 		if cmd.command.Name == name {
-			return cmd
+			// If this is a global command no need to check for guildID
+			if len(cmd.guilds) == 0 {
+				return cmd
+			}
+
+			// Check if this command contains the guildID
+			if strExists(cmd.guilds, guildID) {
+				return cmd
+			}
 		}
 	}
 	return nil
