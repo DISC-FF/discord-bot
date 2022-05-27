@@ -247,7 +247,12 @@ func init() {
 	})
 
 	for guildID, sConfig := range config.Config.Suggestions {
+		cmdCount := 0
 		for statusID, reaction := range sConfig.StatusReactions {
+			if cmdCount++; cmdCount > 5 {
+				break
+			}
+
 			status := database.Status(statusID)
 			commands = append(commands, &command{
 				guilds: []string{guildID},
@@ -267,7 +272,7 @@ func init() {
 
 					for _, msg := range i.ApplicationCommandData().Resolved.Messages {
 						var suggestion database.Suggestion
-						if result := database.DB.Where("guild_id = ? AND channel_id = ? AND message_id = ?", i.GuildID, msg.ChannelID, msg.ID).First(&suggestion); result.Error != nil {
+						if result := database.DB.Where("guild_id = ? AND channel_id = ? AND message_id = ?", guildID, msg.ChannelID, msg.ID).First(&suggestion); result.Error != nil {
 							if errors.Is(result.Error, gorm.ErrRecordNotFound) {
 								if err := interactionRespond(i.Interaction, "This message is not a suggestion."); err != nil {
 									config.Logger.Errorw("failed to respond to interaction",
