@@ -10,29 +10,53 @@ import (
 	"time"
 )
 
+const (
+	CacheServerKey      = "sl_%s"
+	CacheServerFailsKey = CacheServerKey + "_fails"
+	CacheServerStateKey = CacheServerKey + "_state"
+
+	ServerStateOnline  string = "online"
+	ServerStateOffline string = "offline"
+)
+
 func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
-		if _, err := scheduler.Cron("* * * * *").SingletonMode().StartImmediately().Do(func() {
+		if _, err := scheduler.CronWithSeconds("*/30 * * * * *").SingletonMode().StartImmediately().Do(func() {
 			for _, server := range config.Config.Servers {
-				cacheKey := "sl_" + server
-				cacheFailsKey := cacheKey + "_fails"
-				if serverInfo, playerInfo, err := queryServer(server); err == nil {
-					_ = cache.Set(cacheKey, []interface{}{serverInfo, playerInfo})
-					_ = cache.Remove(cacheFailsKey)
-				} else {
-					var fails = 0
-					if cachedValue, cacheErr := cache.Get(cacheFailsKey); cacheErr == nil {
-						fails = cachedValue.(int) + 1
-						if fails%3 == 0 {
-							config.Logger.Errorw("failed to query server",
+				cacheKey := fmt.Sprintf(CacheServerKey, server)
+				cacheFailsKey := fmt.Sprintf(CacheServerFailsKey, server)
+				cacheStateKey := fmt.Sprintf(CacheServerStateKey, server)
+
+				go func(server *config.Server) {
+					if serverInfo, playerInfo, err := queryServer(server); err == nil {
+						_ = cache.Set(cacheKey, []interface{}{serverInfo, playerInfo})
+
+						if state, err := cache.Get(fmt.Sprintf(CacheServerStateKey, server)); err == ttlcache.ErrNotFound || state == ServerStateOffline {
+							_ = cache.Set(cacheStateKey, ServerStateOnline)
+
+							if err != ttlcache.ErrNotFound {
+								config.Logger.Infow("server marked as online",
+									"server", server,
+								)
+							}
+						}
+
+						_ = cache.Remove(cacheFailsKey)
+					} else {
+						var fails = 1
+						if cachedFails, err := cache.Get(cacheFailsKey); err == nil {
+							fails += cachedFails.(int)
+						}
+
+						_ = cache.Set(cacheFailsKey, fails)
+						if fails == 3 {
+							_ = cache.Set(cacheStateKey, ServerStateOffline)
+							config.Logger.Infow("server marked as offline",
 								"server", server,
-								"fails", fails,
-								"error", err,
 							)
 						}
 					}
-					_ = cache.Set(cacheFailsKey, fails)
-				}
+				}(server)
 			}
 		}); err != nil {
 			config.Logger.Errorw("failed to create server list update job",
@@ -52,12 +76,16 @@ func init() {
 			for _, server := range config.Config.Servers {
 				if serverInfo, _, err := getServerQueryCache(server); err == nil {
 					serverName := strings.Trim(serverInfo.Name, "\u0001")
-					description := fmt.Sprintf("Offline | IP: %s", server)
-					if _, err := cache.Get("sl_" + server + "_fails"); err == ttlcache.ErrNotFound {
+
+					var description string
+					if state, _ := cache.Get(fmt.Sprintf(CacheServerStateKey, server)); state == ServerStateOnline {
 						description = fmt.Sprintf("Players: %d/%d | IP: %s", serverInfo.Players, serverInfo.MaxPlayers, server)
+					} else {
+						description = fmt.Sprintf("Offline | IP: %s", server)
 					}
+
 					options = append(options, discordgo.SelectMenuOption{
-						Value:       server,
+						Value:       server.IP,
 						Label:       serverName,
 						Description: description,
 						Emoji: discordgo.ComponentEmoji{
@@ -107,7 +135,15 @@ func init() {
 	})
 
 	components["select_server_info"] = func(s *discordgo.Session, i *discordgo.InteractionCreate) {
-		server := i.MessageComponentData().Values[0]
+		serverIP := i.MessageComponentData().Values[0]
+		server := getServerByIP(serverIP)
+		if server == nil {
+			config.Logger.Errorw("failed to get server from component data",
+				"serverIP", serverIP,
+			)
+			return
+		}
+
 		if serverInfo, playerInfo, err := getServerQueryCache(server); err == nil {
 			var playerNames []string
 			for _, player := range playerInfo.Players {
@@ -119,37 +155,32 @@ func init() {
 			if len(playerNames) == 0 {
 				playerNames = append(playerNames, "--------")
 			}
-			if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-				Type: discordgo.InteractionResponseChannelMessageWithSource,
-				Data: &discordgo.InteractionResponseData{
-					Flags: 1 << 6,
-					Embeds: []*discordgo.MessageEmbed{{
-						Color: 0x9d5321,
-						Author: &discordgo.MessageEmbedAuthor{
-							Name:    strings.Trim(serverInfo.Name, "\u0001"),
-							IconURL: "https://wiki.teamfortress.com/w/images/4/41/Team_Fortress_2.png",
-						},
-						Fields: []*discordgo.MessageEmbedField{
-							{
-								Name:   fmt.Sprintf("Players [%d/%d]", serverInfo.Players, serverInfo.MaxPlayers),
-								Value:  strings.Join(playerNames, ", "),
-								Inline: false,
-							},
-							{
-								Name:   "Map",
-								Value:  serverInfo.Map,
-								Inline: true,
-							},
-							{
-								Name:   "Join Game",
-								Value:  "steam://connect/" + server,
-								Inline: true,
-							},
-						},
-						Footer: &discordgo.MessageEmbedFooter{
-							Text: server,
-						},
-					}},
+
+			if err := interactionRespondEmbed(i.Interaction, &discordgo.MessageEmbed{
+				Color: 0x9d5321,
+				Author: &discordgo.MessageEmbedAuthor{
+					Name:    strings.Trim(serverInfo.Name, "\u0001"),
+					IconURL: "https://wiki.teamfortress.com/w/images/4/41/Team_Fortress_2.png",
+				},
+				Fields: []*discordgo.MessageEmbedField{
+					{
+						Name:   fmt.Sprintf("Players [%d/%d]", serverInfo.Players, serverInfo.MaxPlayers),
+						Value:  strings.Join(playerNames, ", "),
+						Inline: false,
+					},
+					{
+						Name:   "Map",
+						Value:  serverInfo.Map,
+						Inline: true,
+					},
+					{
+						Name:   "Join Game",
+						Value:  "steam://connect/" + server.IP,
+						Inline: true,
+					},
+				},
+				Footer: &discordgo.MessageEmbedFooter{
+					Text: fmt.Sprintf("%s - %s", server.Name, server.IP),
 				},
 			}); err != nil {
 				config.Logger.Errorw("failed to respond to interaction",
@@ -165,8 +196,17 @@ func init() {
 	}
 }
 
-func getServerQueryCache(server string) (*a2s.ServerInfo, *a2s.PlayerInfo, error) {
-	if cachedValue, err := cache.Get("sl_" + server); err == nil {
+func getServerByIP(ip string) *config.Server {
+	for _, server := range config.Config.Servers {
+		if server.IP == ip {
+			return server
+		}
+	}
+	return nil
+}
+
+func getServerQueryCache(server *config.Server) (*a2s.ServerInfo, *a2s.PlayerInfo, error) {
+	if cachedValue, err := cache.Get(fmt.Sprintf(CacheServerKey, server)); err == nil {
 		serverQuery := cachedValue.([]interface{})
 		return serverQuery[0].(*a2s.ServerInfo), serverQuery[1].(*a2s.PlayerInfo), nil
 	} else {
@@ -174,8 +214,8 @@ func getServerQueryCache(server string) (*a2s.ServerInfo, *a2s.PlayerInfo, error
 	}
 }
 
-func queryServer(server string) (*a2s.ServerInfo, *a2s.PlayerInfo, error) {
-	client, err := a2s.NewClient(server, a2s.TimeoutOption(time.Second))
+func queryServer(server *config.Server) (*a2s.ServerInfo, *a2s.PlayerInfo, error) {
+	client, err := a2s.NewClient(server.IP, a2s.TimeoutOption(time.Second))
 	if err != nil {
 		return nil, nil, err
 	}

@@ -78,3 +78,22 @@ func interactionRespond(i *discordgo.Interaction, message string) error {
 		},
 	})
 }
+
+func interactionRespondEmbed(i *discordgo.Interaction, embed *discordgo.MessageEmbed) error {
+	return session.InteractionRespond(i, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{
+			Embeds: []*discordgo.MessageEmbed{embed},
+			Flags:  1 << 6,
+		},
+	})
+}
+
+func interactionRespondAutocomplete(i *discordgo.Interaction, choices []*discordgo.ApplicationCommandOptionChoice) error {
+	return session.InteractionRespond(i, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionApplicationCommandAutocompleteResult,
+		Data: &discordgo.InteractionResponseData{
+			Choices: choices,
+		},
+	})
+}

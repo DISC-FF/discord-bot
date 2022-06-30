@@ -8,59 +8,6 @@ import (
 	"github.com/knadh/koanf/providers/structs"
 )
 
-type (
-	config struct {
-		Debug         bool
-		Database      string
-		Bot           Bot
-		Servers       []string
-		EmojiChannels []string
-		Creators      Creators
-		Suggestions   map[string]Suggestions
-		Logger        logger
-	}
-
-	Bot struct {
-		Token  string
-		AppID  string
-		Admins Mentions
-	}
-
-	Creators struct {
-		YouTubeApiKey  string
-		SearchCriteria []string
-		GuildChannels  map[string][]string
-	}
-
-	Suggestions struct {
-		PostChannelID   string
-		LogChannelID    string
-		Admins          Mentions
-		VoteReactions   []Emote
-		StatusReactions map[int]Emote
-	}
-
-	Mentions struct {
-		Users []string
-		Roles []string
-	}
-
-	Emote struct {
-		ID   string
-		Name string
-	}
-
-	logger struct {
-		Enabled    bool
-		Filename   string
-		MaxSize    int
-		MaxAge     int
-		MaxBackups int
-		LocalTime  bool
-		Compress   bool
-	}
-)
-
 var k = koanf.New(".")
 var Config config
 
