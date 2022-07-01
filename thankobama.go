@@ -7,7 +7,7 @@ import (
 
 func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
-		if _, err := scheduler.Cron("0 */12 * * *").Do(func() {
+		if _, err := scheduler.Cron("0 */12 * * *").WaitForSchedule().Do(func() {
 			if channel, err := s.UserChannelCreate("363803980800983044"); err != nil { // iDesolate
 				config.Logger.Errorw("failed to get obama user channel",
 					"error", err,
