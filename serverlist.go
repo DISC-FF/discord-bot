@@ -7,6 +7,7 @@ import (
 	"github.com/jellydator/ttlcache/v2"
 	"github.com/rumblefrog/go-a2s"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -22,12 +23,16 @@ const (
 func init() {
 	handlers = append(handlers, handler{f: func(s *discordgo.Session, _ *discordgo.Ready) {
 		if _, err := scheduler.CronWithSeconds("*/30 * * * * *").SingletonMode().StartImmediately().Do(func() {
+			var wg sync.WaitGroup
 			for _, server := range config.Config.Servers {
 				cacheKey := fmt.Sprintf(CacheServerKey, server)
 				cacheFailsKey := fmt.Sprintf(CacheServerFailsKey, server)
 				cacheStateKey := fmt.Sprintf(CacheServerStateKey, server)
 
+				wg.Add(1)
 				go func(server *config.Server) {
+					defer wg.Done()
+
 					if serverInfo, playerInfo, err := queryServer(server); err == nil {
 						_ = cache.Set(cacheKey, []interface{}{serverInfo, playerInfo})
 
@@ -58,6 +63,8 @@ func init() {
 					}
 				}(server)
 			}
+
+			wg.Wait()
 		}); err != nil {
 			config.Logger.Errorw("failed to create server list update job",
 				"error", err,
