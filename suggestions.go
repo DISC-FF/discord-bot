@@ -254,6 +254,7 @@ func init() {
 			}
 
 			status := database.Status(statusID)
+			reaction := reaction
 			commands = append(commands, &command{
 				guilds: []string{guildID},
 				command: &discordgo.ApplicationCommand{
