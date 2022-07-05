@@ -18,7 +18,7 @@ func init() {
 		panic(fmt.Errorf("error connecting to database: %w", err))
 	}
 
-	if err := DB.AutoMigrate(&ContentCreator{}, &Suggestion{}); err != nil {
+	if err := DB.AutoMigrate(&ContentCreator{}, &ServerList{}, &Suggestion{}); err != nil {
 		panic(fmt.Errorf("error migrating database: %w", err))
 	}
 }

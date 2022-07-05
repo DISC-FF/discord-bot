@@ -17,6 +17,17 @@ type (
 		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
 	}
 
+	ServerList struct {
+		ID uint64 `gorm:"primarykey"`
+
+		GuildID   uint64 `gorm:"index:idx_serverlist_message,unique;not null"`
+		ChannelID uint64 `gorm:"index:idx_serverlist_message,unique;not null"`
+		MessageID uint64 `gorm:"index:idx_serverlist_message,unique;not null"`
+
+		CreatedAt time.Time      `gorm:"not null;default:CURRENT_TIMESTAMP"`
+		DeletedAt gorm.DeletedAt `gorm:"index"`
+	}
+
 	Status     int
 	Suggestion struct {
 		ID uint64 `gorm:"primarykey"`

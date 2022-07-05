@@ -3,9 +3,11 @@ package discffbot
 import (
 	"fmt"
 	"github.com/DISC-FF/discord-bot/config"
+	"github.com/DISC-FF/discord-bot/database"
 	"github.com/bwmarrin/discordgo"
 	"github.com/jellydator/ttlcache/v2"
 	"github.com/rumblefrog/go-a2s"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -65,6 +67,73 @@ func init() {
 			}
 
 			wg.Wait()
+
+			var fields []*discordgo.MessageEmbedField
+
+			var totalPlayersCount int
+			var maxPlayersCount int
+			var totalServers int
+			for _, server := range config.Config.Servers {
+				if serverInfo, playerInfo, err := getServerQueryCache(server); err == nil {
+					serverName := strings.Trim(serverInfo.Name, "\u0001")
+					joinGame := fmt.Sprintf("[Join Game](https://disc-ff.com/tf/redirect_to_steam.php?ip=%s)", server.IP)
+
+					if state, _ := cache.Get(fmt.Sprintf(CacheServerStateKey, server)); state == ServerStateOnline {
+						serverPlayerCount := playerInfo.Count
+						serverMaxPlayers := serverInfo.MaxPlayers
+						serverMap := serverInfo.Map
+
+						fields = append(fields, &discordgo.MessageEmbedField{
+							Name:   "\u200B",
+							Value:  fmt.Sprintf("**%s**\n%d/%d - ``%s`` - **%s**", serverName, serverPlayerCount, serverMaxPlayers, serverMap, joinGame),
+							Inline: false,
+						})
+
+						totalPlayersCount += int(serverPlayerCount)
+						maxPlayersCount += int(serverMaxPlayers)
+					} else {
+						fields = append(fields, &discordgo.MessageEmbedField{
+							Name:   "\u200B",
+							Value:  fmt.Sprintf("**%s**\nOffline - **%s**", serverName, joinGame),
+							Inline: false,
+						})
+					}
+
+					totalServers++
+				}
+			}
+
+			fields = append(fields, &discordgo.MessageEmbedField{
+				Name:   "\u200B",
+				Value:  fmt.Sprintf("**Server Count**: %d\n**Current Players**: %d/%d", totalServers, totalPlayersCount, maxPlayersCount),
+				Inline: false,
+			})
+
+			var serverLists []database.ServerList
+			if db := database.DB.Find(&serverLists); db.Error != nil {
+				config.Logger.Errorw("failed to query database for server lists",
+					"error", db.Error,
+				)
+				return
+			}
+
+			for _, sl := range serverLists {
+				channelID := strconv.FormatUint(sl.ChannelID, 10)
+				messageID := strconv.FormatUint(sl.MessageID, 10)
+
+				_, _ = s.ChannelMessageEditEmbed(channelID, messageID, &discordgo.MessageEmbed{
+					Color: 0xc33131,
+					Author: &discordgo.MessageEmbedAuthor{
+						Name:    "DISC-FF Server List",
+						IconURL: "https://cdn.discordapp.com/icons/224706012697985025/a_24d5284d77886a56da2d9525915f7bee.webp",
+					},
+					Fields: fields,
+					Footer: &discordgo.MessageEmbedFooter{
+						Text: "Last Updated",
+					},
+					Timestamp: time.Now().Format(time.RFC3339),
+				})
+			}
 		}); err != nil {
 			config.Logger.Errorw("failed to create server list update job",
 				"error", err,
@@ -194,11 +263,6 @@ func init() {
 					"error", err,
 				)
 			}
-		} else {
-			config.Logger.Errorw("failed to get server from cache",
-				"server", server,
-				"error", err,
-			)
 		}
 	}
 }
