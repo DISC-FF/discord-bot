@@ -8,9 +8,9 @@ type (
 		EmojiChannels []string
 		Creators      Creators
 		Servers       []*Server
+		SteamLink     SteamLink
 		Suggestions   map[string]Suggestions
 		Giveaways     map[string]Giveaways
-		Roles         map[string]Roles
 		Logger        logger
 	}
 
@@ -32,6 +32,12 @@ type (
 		Link string
 	}
 
+	SteamLink struct {
+		GuildID string
+		Token   string
+		Ranks   map[string]string
+	}
+
 	Suggestions struct {
 		PostChannelID   string
 		LogChannelID    string
@@ -42,20 +48,6 @@ type (
 
 	Giveaways struct {
 		ChannelID string
-	}
-
-	Roles struct {
-		Admins     Mentions
-		AutoRoles  []string
-		RolesMenus map[string][]Role
-	}
-
-	Role struct {
-		ID        string
-		Emote     Emote
-		JoinedFor int
-		WhiteList []string
-		BlackList []string
 	}
 
 	Mentions struct {

@@ -28,6 +28,28 @@ type (
 		DeletedAt gorm.DeletedAt `gorm:"index"`
 	}
 
+	LinkRequest struct {
+		ID uint64 `gorm:"primarykey"`
+
+		DiscordUserID *uint64 `gorm:"index"`
+		SteamUserID   *uint64 `gorm:"index"`
+
+		// 26 + 26 + 10 = 62 ^ 8 = 218,340,105,584,896
+		Code string `gorm:"uniqueIndex;size:8;not null"`
+
+		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
+		ExpiresAt time.Time `gorm:"not null"`
+	}
+
+	LinkedUser struct {
+		ID uint64 `gorm:"primarykey"`
+
+		DiscordUserID uint64 `gorm:"uniqueIndex;not null"`
+		SteamUserID   uint64 `gorm:"uniqueIndex;not null"`
+
+		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
+	}
+
 	Status     int
 	Suggestion struct {
 		ID uint64 `gorm:"primarykey"`
