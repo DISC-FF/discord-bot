@@ -60,13 +60,22 @@ func isAdmin(i *discordgo.Interaction, featureAdmins *config.Mentions) bool {
 	return isUserBotAdmin(i.User) || isUserInMentions(i.User, featureAdmins)
 }
 
-func strExists(array []string, str string) bool {
+func contains[K comparable](array []K, val K) bool {
 	for _, v := range array {
-		if v == str {
+		if v == val {
 			return true
 		}
 	}
 	return false
+}
+
+func find[K comparable, V any](obj map[K]V, value K) *V {
+	for k, v := range obj {
+		if k == value {
+			return &v
+		}
+	}
+	return nil
 }
 
 func interactionRespond(i *discordgo.Interaction, message string) error {

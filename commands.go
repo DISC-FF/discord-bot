@@ -68,7 +68,7 @@ func init() {
 			}
 
 			for _, cmd := range commands {
-				if len(cmd.guilds) > 0 && strExists(cmd.guilds, guild.ID) {
+				if len(cmd.guilds) > 0 && contains(cmd.guilds, guild.ID) {
 					if _, err := s.ApplicationCommandCreate(config.Config.Bot.AppID, guild.ID, cmd.command); err != nil {
 						config.Logger.Errorw("failed to create application command",
 							"command", cmd.command.Name,
@@ -151,7 +151,7 @@ func getCommand(name string, guildID string) *command {
 			}
 
 			// Check if this command contains the guildID
-			if strExists(cmd.guilds, guildID) {
+			if contains(cmd.guilds, guildID) {
 				return cmd
 			}
 		}
