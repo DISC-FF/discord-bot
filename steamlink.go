@@ -160,7 +160,7 @@ func init() {
 
 		var ranks = make([]string, 0)
 		for _, role := range member.Roles {
-			if rank := find(config.Config.SteamLink.Ranks, role); rank != nil {
+			if rank := findKey(config.Config.SteamLink.Ranks, role); rank != nil {
 				ranks = append(ranks, *rank)
 			}
 		}
@@ -217,7 +217,7 @@ func init() {
 
 		var ranks = make([]string, 0)
 		for _, role := range member.Roles {
-			if rank := find(config.Config.SteamLink.Ranks, role); rank != nil {
+			if rank := findKey(config.Config.SteamLink.Ranks, role); rank != nil {
 				ranks = append(ranks, *rank)
 			}
 		}
@@ -312,7 +312,7 @@ func init() {
 
 		var ranks = make([]string, 0)
 		for _, role := range member.Roles {
-			if rank := find(config.Config.SteamLink.Ranks, role); rank != nil {
+			if rank := findKey(config.Config.SteamLink.Ranks, role); rank != nil {
 				ranks = append(ranks, *rank)
 			}
 		}

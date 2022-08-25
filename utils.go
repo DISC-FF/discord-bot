@@ -69,7 +69,7 @@ func contains[K comparable](array []K, val K) bool {
 	return false
 }
 
-func find[K comparable, V any](obj map[K]V, value K) *V {
+func findKey[K comparable, V any](obj map[K]V, value K) *V {
 	for k, v := range obj {
 		if k == value {
 			return &v
@@ -83,7 +83,7 @@ func interactionRespond(i *discordgo.Interaction, message string) error {
 		Type: discordgo.InteractionResponseChannelMessageWithSource,
 		Data: &discordgo.InteractionResponseData{
 			Content: message,
-			Flags:   1 << 6,
+			Flags:   discordgo.MessageFlagsEphemeral,
 		},
 	})
 }
@@ -93,7 +93,7 @@ func interactionRespondEmbed(i *discordgo.Interaction, embed *discordgo.MessageE
 		Type: discordgo.InteractionResponseChannelMessageWithSource,
 		Data: &discordgo.InteractionResponseData{
 			Embeds: []*discordgo.MessageEmbed{embed},
-			Flags:  1 << 6,
+			Flags:  discordgo.MessageFlagsEphemeral,
 		},
 	})
 }
