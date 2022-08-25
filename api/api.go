@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"fmt"
 	"github.com/DISC-FF/discord-bot/config"
 	"net"
 	"net/http"
@@ -27,7 +26,9 @@ func StartApi() {
 	go func() {
 		listener, err := net.Listen("tcp", srv.Addr)
 		if err != nil {
-			panic(fmt.Errorf("error starting api listener: %w", err))
+			config.Logger.Fatalw("error starting api listener",
+				"error", err,
+			)
 		}
 		config.Logger.Infof("api server listening on %s", srv.Addr)
 
