@@ -28,6 +28,30 @@ type (
 		DeletedAt gorm.DeletedAt `gorm:"index"`
 	}
 
+	DiscordUser struct {
+		ID uint64 `gorm:"primarykey"`
+
+		UserID  uint64  `gorm:"uniqueIndex;not null"`
+		SteamID *uint64 `gorm:"uniqueIndex"`
+
+		Experience uint64 `gorm:"not null;default:0"`
+
+		Logs []DiscordUserLog `gorm:"foreignKey:UserID"`
+
+		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
+		UpdatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
+	}
+
+	LogType        uint8
+	DiscordUserLog struct {
+		ID uint64 `gorm:"primarykey"`
+
+		UserID uint64  `gorm:"not null"`
+		Type   LogType `gorm:"not null"`
+
+		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
+	}
+
 	LinkRequest struct {
 		ID uint64 `gorm:"primarykey"`
 
@@ -39,15 +63,6 @@ type (
 
 		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
 		ExpiresAt time.Time `gorm:"not null"`
-	}
-
-	LinkedUser struct {
-		ID uint64 `gorm:"primarykey"`
-
-		DiscordUserID uint64 `gorm:"uniqueIndex;not null"`
-		SteamUserID   uint64 `gorm:"uniqueIndex;not null"`
-
-		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
 	}
 
 	Status     int

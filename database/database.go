@@ -28,7 +28,7 @@ func init() {
 	}
 
 	if err := DB.AutoMigrate(
-		&ContentCreator{}, &ServerList{}, &LinkRequest{}, &LinkedUser{}, &Suggestion{},
+		&ContentCreator{}, &ServerList{}, &DiscordUser{}, &DiscordUserLog{}, &LinkRequest{}, &Suggestion{},
 	); err != nil {
 		panic(fmt.Errorf("error migrating database: %w", err))
 	}

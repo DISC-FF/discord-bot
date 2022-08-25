@@ -5,10 +5,11 @@ type (
 		Debug         bool
 		Database      string
 		Bot           Bot
+		Ranking       Ranking
+		SteamLink     SteamLink
 		EmojiChannels []string
 		Creators      Creators
 		Servers       []*Server
-		SteamLink     SteamLink
 		Suggestions   map[string]Suggestions
 		Giveaways     map[string]Giveaways
 		Logger        logger
@@ -18,6 +19,18 @@ type (
 		Token  string
 		AppID  string
 		Admins Mentions
+	}
+
+	Ranking struct {
+		GuildID  string
+		Levels   map[int]string
+		Channels []string
+	}
+
+	SteamLink struct {
+		GuildID string
+		Token   string
+		Ranks   map[string]string
 	}
 
 	Creators struct {
@@ -30,12 +43,6 @@ type (
 		Name string
 		IP   string
 		Link string
-	}
-
-	SteamLink struct {
-		GuildID string
-		Token   string
-		Ranks   map[string]string
 	}
 
 	Suggestions struct {

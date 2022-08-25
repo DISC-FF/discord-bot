@@ -8,6 +8,7 @@ require (
 	github.com/go-co-op/gocron v1.16.2
 	github.com/gorilla/mux v1.8.0
 	github.com/jellydator/ttlcache/v2 v2.11.1
+	github.com/jellydator/ttlcache/v3 v3.0.0
 	github.com/karrick/tparse/v2 v2.8.2
 	github.com/knadh/koanf v1.4.3
 	github.com/rumblefrog/go-a2s v1.0.1
