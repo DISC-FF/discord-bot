@@ -128,12 +128,6 @@ func init() {
 			return
 		}
 
-		if msg.Author.ID == "154640091044773888" {
-			if sqlDB, err := database.DB.DB(); err == nil {
-				config.Logger.Infow("database stats", "db", sqlDB.Stats())
-			}
-		}
-
 		iUserID, _ := strconv.ParseUint(msg.Author.ID, 10, 64)
 		if cachedTime := usersCache.Get(iUserID); cachedTime != nil {
 			if cachedTime.Value().After(time.Now()) {
