@@ -15,8 +15,19 @@ func (bar *ProgressBar) String() string {
 	percent := (bar.current * 100) / bar.total
 
 	n := (percent * 18) / 100
-	done := strings.Repeat("=", int(n-1))
-	fill := strings.Repeat("-", int(18-n))
+	var done string
+	if int(n-1) > 0 {
+		done = strings.Repeat("=", int(n-1))
+	}
+
+	var fill string
+	if int(18-n) > 0 {
+		if n == 0 {
+			n++
+		}
+
+		fill = strings.Repeat("-", int(18-n))
+	}
 
 	return bar.printer.Sprintf("%d%% [%s>%s] (%d/%d) ", percent, done, fill, bar.current, bar.total)
 }
