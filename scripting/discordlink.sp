@@ -112,6 +112,8 @@ void OnUserResponse(const char[] response, int userID)
 		}
 	}
 	else LogError("Failed to parse user response, client: %L, response: %s.", client, response);
+
+	json_cleanup_and_delete(json);
 }
 
 Action Command_Link(int client, int args)
@@ -210,6 +212,8 @@ void OnLinkConfirmResponse(const char[] response, int userID)
 		LogError("Failed to parse link confirm response, client: %L, response: %s.", client, response);
 		MC_PrintToChat(client, "{#a020f0}[{#00ffff}Link{#a020f0}] {#ff5555}Failed to parse server response.");
 	}
+
+	json_cleanup_and_delete(json);
 }
 
 void OnLinkCreateComplete(Handle request, bool failure, bool requestSuccessful, EHTTPStatusCode statusCode, int userID)
@@ -261,6 +265,8 @@ void OnLinkCreateResponse(const char[] response, int userID)
 		LogError("Failed to parse link create response, client: %L, response: %s.", client, response);
 		MC_PrintToChat(client, "{#a020f0}[{#00ffff}Link{#a020f0}] {#ff5555}Failed to parse server response.");
 	}
+
+	json_cleanup_and_delete(json);
 }
 
 Action Command_Unlink(int client, int args)
@@ -364,6 +370,8 @@ void OnLinkRemoveResponse(const char[] response, int userID)
 		LogError("Failed to parse link remove response, client: %L, response: %s.", client, response);
 		MC_PrintToChat(client, "{#a020f0}[{#00ffff}Link{#a020f0}] {#ff5555}Failed to parse server response.");
 	}
+
+	json_cleanup_and_delete(json);
 }
 
 Action OnCheckForRanksTimer(Handle timer)
@@ -427,6 +435,8 @@ void OnLatestUsersResponse(const char[] response)
 		}
 	}
 	else LogError("Failed to parse latest users response, response: %s.", response);
+
+	json_cleanup_and_delete(json);
 }
 
 void AssignClientRanks(int client, JSON_Array ranks)
