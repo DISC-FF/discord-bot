@@ -1,31 +1,14 @@
-package discffbot
+package discord
 
 import (
 	"github.com/DISC-FF/discord-bot/config"
-	"github.com/Narasimha1997/ratelimiter"
 	"github.com/bwmarrin/discordgo"
-	"github.com/go-co-op/gocron"
-	"github.com/jellydator/ttlcache/v2"
-	"time"
 )
-
-type handler struct {
-	f    interface{}
-	once bool
-}
 
 var (
-	scheduler = gocron.NewScheduler(time.UTC)
-	limiter   = ratelimiter.NewAttributeBasedLimiter(true)
-	cache     = ttlcache.NewCache()
-
 	session  *discordgo.Session
-	handlers []handler
+	handlers []EventHandler
 )
-
-func init() {
-	cache.SkipTTLExtensionOnHit(true)
-}
 
 func StartBot() {
 	discordgo.Logger = func(msgL, caller int, format string, a ...interface{}) {
@@ -63,10 +46,10 @@ func StartBot() {
 	})
 
 	for _, handler := range handlers {
-		if handler.once {
-			session.AddHandlerOnce(handler.f)
+		if handler.RunOnlyOnce() {
+			session.AddHandlerOnce(handler.GetFunc())
 		} else {
-			session.AddHandler(handler.f)
+			session.AddHandler(handler.GetFunc())
 		}
 	}
 
@@ -76,23 +59,37 @@ func StartBot() {
 		)
 	}
 
-	scheduler.StartAsync()
-
-	config.Logger.Infof("%s bot is now running", session.State.User.Username)
+	config.Logger.Infow("bot is now running", "username", session.State.User.Username)
 }
 
 func ShutdownBot() {
-	scheduler.Stop()
-
-	if err := cache.Close(); err != nil {
-		config.Logger.Errorw("failed to close cache",
-			"error", err,
-		)
-	}
-
 	if err := session.Close(); err != nil {
 		config.Logger.Errorw("failed to close bot session",
 			"error", err,
 		)
 	}
+}
+
+func GetSession() *discordgo.Session {
+	return session
+}
+
+func Respond(i *discordgo.Interaction, message string) error {
+	return session.InteractionRespond(i, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{
+			Content: message,
+			Flags:   discordgo.MessageFlagsEphemeral,
+		},
+	})
+}
+
+func RespondWithEmbed(i *discordgo.Interaction, embed *discordgo.MessageEmbed) error {
+	return session.InteractionRespond(i, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{
+			Embeds: []*discordgo.MessageEmbed{embed},
+			Flags:  discordgo.MessageFlagsEphemeral,
+		},
+	})
 }

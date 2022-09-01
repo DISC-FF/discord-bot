@@ -46,11 +46,10 @@ type (
 	}
 
 	Suggestions struct {
-		PostChannelID   string
-		LogChannelID    string
-		Admins          Mentions
-		VoteReactions   []Emote
-		StatusReactions map[int]Emote
+		PostChannelID string
+		LogChannelID  string
+		Admins        Mentions
+		VoteReactions []Emote
 	}
 
 	Giveaways struct {

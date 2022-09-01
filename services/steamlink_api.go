@@ -1,4 +1,4 @@
-package discffbot
+package services
 
 import (
 	"errors"
@@ -6,34 +6,15 @@ import (
 	"github.com/DISC-FF/discord-bot/api"
 	"github.com/DISC-FF/discord-bot/config"
 	"github.com/DISC-FF/discord-bot/database"
-	"github.com/bwmarrin/discordgo"
+	"github.com/DISC-FF/discord-bot/discord"
+	"github.com/DISC-FF/discord-bot/utils"
 	"github.com/gorilla/mux"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
-	"math/rand"
 	"net/http"
 	"strconv"
 	"time"
 )
-
-var (
-	codeLength = 8
-	codePool   = "abcdefghijklmnopqrstuvwxyzABCEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-
-	ErrInternalServerError = errors.New("internal server error")
-	ErrMissingSteamIDField = errors.New("missing form steamID field")
-	ErrMissingCodeField    = errors.New("missing form code field")
-	ErrSteamAlreadyLinked  = errors.New("steam account already linked")
-	ErrNoLinkedDiscord     = errors.New("user does not have a linked discord account")
-	ErrMemberNotInGuild    = errors.New("could not find guild member")
-	ErrInvalidRequestCode  = errors.New("invalid request code or expired")
-)
-
-type steamLinkUser struct {
-	Username  string   `json:"username"`
-	DiscordID string   `json:"discord_id"`
-	SteamID   string   `json:"steam_id"`
-	Ranks     []string `json:"ranks"`
-}
 
 func init() {
 	api.HandleAuthJSON(config.Config.SteamLink.Token, "/link/create", func(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -120,12 +101,9 @@ func init() {
 		}
 
 		userID := strconv.FormatUint(*linkRequest.DiscordUserID, 10)
-		member, err := session.State.Member(config.Config.SteamLink.GuildID, userID)
+		member, err := discord.GetSession().GuildMember(config.Config.SteamLink.GuildID, userID)
 		if err != nil {
-			if member, err = session.GuildMember(config.Config.SteamLink.GuildID, userID); err != nil {
-				return nil, ErrMemberNotInGuild
-			}
-			_ = session.State.MemberAdd(member)
+			return nil, ErrMemberNotInGuild
 		}
 
 		discordUser, err := getOrCreateDiscordUser(*linkRequest.DiscordUserID)
@@ -137,16 +115,31 @@ func init() {
 		}
 
 		iSteamID, _ := strconv.ParseUint(steamID, 10, 64)
-		if result := database.DB.Model(discordUser).Update("steam_id", iSteamID); result.Error != nil {
-			config.Logger.Errorw("failed to create linked user",
-				"error", result.Error,
+		if err := database.DB.Transaction(func(tx *gorm.DB) error {
+			if result := tx.Model(discordUser).Update("steam_id", iSteamID); result.Error != nil {
+				return result.Error
+			}
+
+			if result := tx.Create(&database.DiscordUserLog{
+				UserID: discordUser.ID,
+				Type:   database.LogSteamLinked,
+				Data: datatypes.JSON(
+					fmt.Sprintf(`{"steam_id": %d}`, iSteamID),
+				),
+			}); result.Error != nil {
+				return result.Error
+			}
+			return nil
+		}); err != nil {
+			config.Logger.Errorw("failed to link user steam account",
+				"error", err,
 			)
 			return nil, ErrInternalServerError
 		}
 
 		var ranks = make([]string, 0)
 		for _, role := range member.Roles {
-			if rank := findKey(config.Config.SteamLink.Ranks, role); rank != nil {
+			if rank := utils.FindKey(config.Config.SteamLink.Ranks, role); rank != nil {
 				ranks = append(ranks, *rank)
 			}
 		}
@@ -186,24 +179,37 @@ func init() {
 		}
 
 		userID := strconv.FormatUint(discordUser.UserID, 10)
-		member, err := session.State.Member(config.Config.SteamLink.GuildID, userID)
+		member, err := discord.GetSession().GuildMember(config.Config.SteamLink.GuildID, userID)
 		if err != nil {
-			if member, err = session.GuildMember(config.Config.SteamLink.GuildID, userID); err != nil {
-				return nil, ErrMemberNotInGuild
-			}
-			_ = session.State.MemberAdd(member)
+			return nil, ErrMemberNotInGuild
 		}
 
-		if result := database.DB.Model(&discordUser).Update("steam_id", nil); result.Error != nil {
-			config.Logger.Errorw("failed to update discord user",
-				"error", result.Error,
+		oldSteamID := *discordUser.SteamID
+		if err := database.DB.Transaction(func(tx *gorm.DB) error {
+			if result := tx.Model(&discordUser).Update("steam_id", nil); result.Error != nil {
+				return result.Error
+			}
+
+			if result := tx.Create(&database.DiscordUserLog{
+				UserID: discordUser.ID,
+				Type:   database.LogSteamUnlinked,
+				Data: datatypes.JSON(
+					fmt.Sprintf(`{"steam_id": %d}`, oldSteamID),
+				),
+			}); result.Error != nil {
+				return result.Error
+			}
+			return nil
+		}); err != nil {
+			config.Logger.Errorw("failed to unlink user steam account",
+				"error", err,
 			)
 			return nil, ErrInternalServerError
 		}
 
 		var ranks = make([]string, 0)
 		for _, role := range member.Roles {
-			if rank := findKey(config.Config.SteamLink.Ranks, role); rank != nil {
+			if rank := utils.FindKey(config.Config.SteamLink.Ranks, role); rank != nil {
 				ranks = append(ranks, *rank)
 			}
 		}
@@ -233,8 +239,20 @@ func init() {
 			}
 		}
 
-		var linkedUsers []database.DiscordUser
-		if result := database.DB.Find(&linkedUsers, "created_at >= ?", after); result.Error != nil {
+		var logTypes = []database.LogType{
+			database.LogSteamLinked,
+			database.LogSteamUnlinked,
+		}
+		var latestLogs []struct {
+			database.DiscordUserLog
+
+			SteamID *uint64
+		}
+		if result := database.DB.Model(&database.DiscordUserLog{}).Select(
+			"discord_user_logs.id, discord_user_logs.type, discord_user_logs.created_at, du.user_id, du.steam_id",
+		).Joins(
+			"join discord_users du on discord_user_logs.user_id = du.id",
+		).Find(&latestLogs, "type in ? and discord_user_logs.created_at >= ?", logTypes, after); result.Error != nil {
 			config.Logger.Errorw("failed to query database for linked users",
 				"error", result.Error,
 			)
@@ -242,7 +260,6 @@ func init() {
 		}
 
 		var users = make([]steamLinkUser, 0)
-
 		/*for _, linkedUser := range linkedUsers {
 			userID := strconv.FormatUint(linkedUser.UserID, 10)
 			member, err := session.State.Member(config.Config.SteamLink.GuildID, userID)
@@ -288,17 +305,14 @@ func init() {
 		}
 
 		userID := strconv.FormatUint(discordUser.UserID, 10)
-		member, err := session.State.Member(config.Config.SteamLink.GuildID, userID)
+		member, err := discord.GetSession().GuildMember(config.Config.SteamLink.GuildID, userID)
 		if err != nil {
-			if member, err = session.GuildMember(config.Config.SteamLink.GuildID, userID); err != nil {
-				return nil, ErrMemberNotInGuild
-			}
-			_ = session.State.MemberAdd(member)
+			return nil, ErrMemberNotInGuild
 		}
 
 		var ranks = make([]string, 0)
 		for _, role := range member.Roles {
-			if rank := findKey(config.Config.SteamLink.Ranks, role); rank != nil {
+			if rank := utils.FindKey(config.Config.SteamLink.Ranks, role); rank != nil {
 				ranks = append(ranks, *rank)
 			}
 		}
@@ -310,158 +324,4 @@ func init() {
 			Ranks:     ranks,
 		}, nil
 	}).Methods("GET")
-
-	commands = append(commands, &command{
-		command: &discordgo.ApplicationCommand{
-			Name:        "link",
-			Type:        discordgo.ChatApplicationCommand,
-			Description: "Link your steam account",
-			Options: []*discordgo.ApplicationCommandOption{
-				{
-					Name:        "code",
-					Description: "Link Secret Code",
-					Type:        discordgo.ApplicationCommandOptionString,
-					Required:    false,
-					MinLength:   &codeLength,
-					MaxLength:   codeLength,
-				},
-			},
-		},
-		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
-			user := getUserFromInteraction(i.Interaction)
-
-			iUserID, _ := strconv.ParseUint(user.ID, 10, 64)
-			discordUser, err := getOrCreateDiscordUser(iUserID)
-			if err != nil {
-				config.Logger.Errorw("could not get or create discord user",
-					"error", err,
-				)
-				return
-			}
-
-			if discordUser.SteamID != nil {
-				if err := interactionRespond(i.Interaction, "You already have a linked steam account."); err != nil {
-					config.Logger.Errorw("failed to respond to interaction",
-						"error", err,
-					)
-				}
-				return
-			}
-
-			if len(i.ApplicationCommandData().Options) > 0 {
-				code := i.ApplicationCommandData().Options[0].StringValue()
-
-				var linkRequest database.LinkRequest
-				if result := database.DB.First(&linkRequest, "steam_user_id IS NOT NULL AND code = ? AND expires_at > ?", code, time.Now()); result.Error != nil {
-					if !errors.Is(result.Error, gorm.ErrRecordNotFound) {
-						config.Logger.Errorw("failed to query database for link request",
-							"error", result.Error,
-						)
-						return
-					}
-
-					if err := interactionRespond(i.Interaction, "Request code invalid or expired."); err != nil {
-						config.Logger.Errorw("failed to respond to interaction",
-							"error", err,
-						)
-					}
-					return
-				}
-
-				if result := database.DB.Model(discordUser).Update("steam_id", linkRequest.SteamUserID); result.Error != nil {
-					config.Logger.Errorw("failed to update discord user",
-						"error", result.Error,
-					)
-					return
-				}
-
-				if err := interactionRespond(i.Interaction, "Your steam account has been successfully linked."); err != nil {
-					config.Logger.Errorw("failed to respond to interaction",
-						"error", err,
-					)
-				}
-				return
-			}
-
-			var linkRequest database.LinkRequest
-			if result := database.DB.First(&linkRequest, "discord_user_id = ? AND expires_at > ?", user.ID, time.Now()); result.Error != nil {
-				if !errors.Is(result.Error, gorm.ErrRecordNotFound) {
-					config.Logger.Errorw("failed to query database for link request",
-						"error", result.Error,
-					)
-					return
-				}
-
-				userID, _ := strconv.ParseUint(user.ID, 10, 64)
-				linkRequest.DiscordUserID = &userID
-				linkRequest.Code = generateCode()
-				linkRequest.ExpiresAt = time.Now().Add(3 * time.Minute)
-
-				if result := database.DB.Create(&linkRequest); result.Error != nil {
-					config.Logger.Errorw("failed to create link request",
-						"error", result.Error,
-					)
-					return
-				}
-			}
-
-			if err := interactionRespond(i.Interaction, fmt.Sprintf("To link your steam account, enter any server and type ``!link %s``.", linkRequest.Code)); err != nil {
-				config.Logger.Errorw("failed to respond to interaction",
-					"error", err,
-				)
-			}
-		},
-	})
-
-	commands = append(commands, &command{
-		command: &discordgo.ApplicationCommand{
-			Name:        "unlink",
-			Type:        discordgo.ChatApplicationCommand,
-			Description: "Unlink your steam account",
-		},
-		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
-			user := getUserFromInteraction(i.Interaction)
-
-			iUserID, _ := strconv.ParseUint(user.ID, 10, 64)
-			discordUser, err := getOrCreateDiscordUser(iUserID)
-			if err != nil {
-				config.Logger.Errorw("could not get or create discord user",
-					"error", err,
-				)
-				return
-			}
-
-			if discordUser.SteamID == nil {
-				if err := interactionRespond(i.Interaction, "You don't have a linked steam account."); err != nil {
-					config.Logger.Errorw("failed to respond to interaction",
-						"error", err,
-					)
-				}
-				return
-			}
-
-			if result := database.DB.Model(&discordUser).Update("steam_id", nil); result.Error != nil {
-				config.Logger.Errorw("failed to delete linked user",
-					"error", result.Error,
-				)
-				return
-			}
-
-			if err := interactionRespond(i.Interaction, "Your steam account has been unlinked."); err != nil {
-				config.Logger.Errorw("failed to respond to interaction",
-					"error", err,
-				)
-			}
-		},
-	})
-}
-
-func generateCode() string {
-	rand.Seed(time.Now().UnixNano())
-
-	bytes := make([]byte, codeLength)
-	for i := 0; i < codeLength; i++ {
-		bytes[i] = codePool[rand.Intn(len(codePool))]
-	}
-	return string(bytes)
 }

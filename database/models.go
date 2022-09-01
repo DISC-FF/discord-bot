@@ -1,6 +1,7 @@
 package database
 
 import (
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"time"
 )
@@ -49,6 +50,8 @@ type (
 		UserID uint64  `gorm:"not null"`
 		Type   LogType `gorm:"not null"`
 
+		Data datatypes.JSON
+
 		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
 	}
 
@@ -65,13 +68,13 @@ type (
 		ExpiresAt time.Time `gorm:"not null"`
 	}
 
-	Status     int
-	Suggestion struct {
+	SuggestionStatus int
+	Suggestion       struct {
 		ID uint64 `gorm:"primarykey"`
 
-		Title       string `gorm:"size:96;not null"`
-		Description string `gorm:"size:512;not null"`
-		Status      Status `gorm:"type:TINYINT UNSIGNED NOT NULL;default:0"`
+		Title       string           `gorm:"size:96;not null"`
+		Description string           `gorm:"size:512;not null"`
+		Status      SuggestionStatus `gorm:"type:TINYINT UNSIGNED NOT NULL;default:0"`
 
 		UserID    uint64  `gorm:"index;not null"`
 		GuildID   uint64  `gorm:"index:idx_suggestions_message,unique;not null"`
@@ -85,26 +88,59 @@ type (
 )
 
 const (
-	StatusUnderReview Status = iota
-	StatusNeedInfo
-	StatusConsider
-	StatusDone
-	StatusNope
+	LogSteamLinked LogType = iota
+	LogSteamUnlinked
 )
 
-func (status Status) String() string {
+const (
+	StatusUnderReview SuggestionStatus = iota
+	StatusNeedsInformation
+	StatusConsidering
+	StatusAccepted
+	StatusDenied
+)
+
+var (
+	AllLogTypes = []LogType{
+		LogSteamLinked, LogSteamUnlinked,
+	}
+
+	AllSuggestionStatus = []SuggestionStatus{
+		StatusUnderReview, StatusNeedsInformation,
+		StatusConsidering, StatusAccepted, StatusDenied,
+	}
+)
+
+func (status SuggestionStatus) Reaction() (string, uint64) {
+	switch status {
+	case StatusUnderReview:
+		return "UnderReview", 740767925975122011
+	case StatusNeedsInformation:
+		return "NeedInfo", 740767866969915482
+	case StatusConsidering:
+		return "Consider", 740767838729404541
+	case StatusAccepted:
+		return "Accepted", 979091784107974686
+	case StatusDenied:
+		return "Nope", 740767892932526100
+	default:
+		return "", 0
+	}
+}
+
+func (status SuggestionStatus) String() string {
 	switch status {
 	case StatusUnderReview:
 		return "Under Review"
-	case StatusNeedInfo:
+	case StatusNeedsInformation:
 		return "Needs Information"
-	case StatusConsider:
+	case StatusConsidering:
 		return "Considering"
-	case StatusDone:
-		return "Done"
-	case StatusNope:
-		return "Nope"
+	case StatusAccepted:
+		return "Accepted"
+	case StatusDenied:
+		return "Denied"
 	default:
-		return "Unknown"
+		return ""
 	}
 }

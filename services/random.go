@@ -1,8 +1,9 @@
-package discffbot
+package services
 
 import (
 	"fmt"
 	"github.com/DISC-FF/discord-bot/config"
+	"github.com/DISC-FF/discord-bot/discord"
 	"github.com/bwmarrin/discordgo"
 	"math/rand"
 	"time"
@@ -11,8 +12,9 @@ import (
 func init() {
 	var minValue float64 = 0
 	var minAmount float64 = 1
-	commands = append(commands, &command{
-		command: &discordgo.ApplicationCommand{
+
+	discord.RegisterCommand(&discord.Command{
+		Command: &discordgo.ApplicationCommand{
 			Name:        "random",
 			Type:        discordgo.ChatApplicationCommand,
 			Description: "Generate a random set of numbers",
@@ -49,7 +51,7 @@ func init() {
 				},
 			},
 		},
-		handler: func(s *discordgo.Session, i *discordgo.InteractionCreate) {
+		Handler: func(_ *discordgo.Session, i *discordgo.InteractionCreate) {
 			options := i.ApplicationCommandData().Options
 			start := options[0].UintValue()
 			finish := options[1].UintValue()
@@ -57,7 +59,7 @@ func init() {
 			allowRepeats := options[3].BoolValue()
 
 			if start >= finish {
-				if err := interactionRespond(i.Interaction, "Oops, something gone wrong.\nStart number must be lower than finish number."); err != nil {
+				if err := discord.Respond(i.Interaction, "Oops, something gone wrong.\nStart number must be lower than finish number."); err != nil {
 					config.Logger.Errorw("failed to respond to interaction",
 						"error", err,
 					)
@@ -66,7 +68,7 @@ func init() {
 			}
 
 			if !allowRepeats && amount > (finish-start)+1 {
-				if err := interactionRespond(i.Interaction, "Oops, something gone wrong.\nAmount can't be bigger than the possible amount of numbers to generate when allow_repeats is false."); err != nil {
+				if err := discord.Respond(i.Interaction, "Oops, something gone wrong.\nAmount can't be bigger than the possible amount of numbers to generate when allow_repeats is false."); err != nil {
 					config.Logger.Errorw("failed to respond to interaction",
 						"error", err,
 					)
@@ -94,7 +96,7 @@ func init() {
 				}
 			}
 
-			if err := interactionRespond(i.Interaction, fmt.Sprintf("%v", result)); err != nil {
+			if err := discord.Respond(i.Interaction, fmt.Sprintf("%v", result)); err != nil {
 				config.Logger.Errorw("failed to respond to interaction",
 					"error", err,
 				)
