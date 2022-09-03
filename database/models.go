@@ -39,8 +39,9 @@ type (
 
 		Logs []DiscordUserLog `gorm:"foreignKey:UserID"`
 
-		CreatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
-		UpdatedAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
+		CreatedAt time.Time      `gorm:"not null;default:CURRENT_TIMESTAMP"`
+		UpdatedAt time.Time      `gorm:"not null;default:CURRENT_TIMESTAMP"`
+		DeletedAt gorm.DeletedAt `gorm:"index"`
 	}
 
 	LogType        uint8

@@ -52,7 +52,7 @@ func init() {
 				GlobalRank *uint64
 			}
 			if result := database.DB.Model(&database.DiscordUser{}).Select(
-				"experience", "(SELECT COUNT(*) FROM discord_users AS DU WHERE discord_users.experience < DU.experience) AS GlobalRank",
+				"experience, (SELECT COUNT(*) FROM discord_users AS DU WHERE discord_users.experience < DU.experience AND DU.deleted_at IS NULL) AS GlobalRank",
 			).First(&discordUser, "user_id = ?", targetUser.ID); result.Error != nil {
 				if !errors.Is(result.Error, gorm.ErrRecordNotFound) {
 					config.Logger.Errorw("failed to get or create discord user",
