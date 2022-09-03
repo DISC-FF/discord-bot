@@ -12,6 +12,13 @@ func GetUserFromInteraction(i *discordgo.Interaction) *discordgo.User {
 	return i.User
 }
 
+func GetUserFromMessageInteraction(i *discordgo.MessageInteraction) *discordgo.User {
+	if i.Member != nil {
+		return i.Member.User
+	}
+	return i.User
+}
+
 func GetUserIDFromInteraction(i *discordgo.Interaction) string {
 	return GetUserFromInteraction(i).ID
 }
