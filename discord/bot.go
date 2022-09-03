@@ -3,11 +3,19 @@ package discord
 import (
 	"github.com/DISC-FF/discord-bot/config"
 	"github.com/bwmarrin/discordgo"
+	"github.com/jellydator/ttlcache/v3"
+	"strconv"
+	"time"
 )
 
 var (
 	session  *discordgo.Session
 	handlers []EventHandler
+
+	usersCache = ttlcache.New[uint64, *discordgo.User](
+		ttlcache.WithTTL[uint64, *discordgo.User](1*time.Hour),
+		ttlcache.WithDisableTouchOnHit[uint64, *discordgo.User](),
+	)
 )
 
 func StartBot() {
@@ -53,6 +61,7 @@ func StartBot() {
 		}
 	}
 
+	go usersCache.Start()
 	if err := session.Open(); err != nil {
 		config.Logger.Fatalw("failed to open bot connection",
 			"error", err,
@@ -63,6 +72,8 @@ func StartBot() {
 }
 
 func ShutdownBot() {
+	usersCache.Stop()
+
 	if err := session.Close(); err != nil {
 		config.Logger.Errorw("failed to close bot session",
 			"error", err,
@@ -72,6 +83,20 @@ func ShutdownBot() {
 
 func GetSession() *discordgo.Session {
 	return session
+}
+
+func GetUser(userID uint64) (*discordgo.User, error) {
+	if cachedUser := usersCache.Get(userID); cachedUser != nil && !cachedUser.IsExpired() {
+		return cachedUser.Value(), nil
+	}
+
+	user, err := session.User(strconv.FormatUint(userID, 10))
+	if err != nil {
+		return nil, err
+	}
+
+	usersCache.Set(userID, user, ttlcache.DefaultTTL)
+	return user, nil
 }
 
 func Respond(i *discordgo.Interaction, message string) error {

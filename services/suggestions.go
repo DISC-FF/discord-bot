@@ -8,7 +8,6 @@ import (
 	"github.com/DISC-FF/discord-bot/discord"
 	"github.com/bwmarrin/discordgo"
 	"gorm.io/gorm"
-	"strconv"
 	"time"
 )
 
@@ -51,7 +50,7 @@ func init() {
 }
 
 func getSuggestionEmbed(suggestion database.Suggestion) (*discordgo.MessageEmbed, error) {
-	user, err := discord.GetSession().User(strconv.FormatUint(suggestion.UserID, 10))
+	user, err := discord.GetUser(suggestion.UserID)
 	if err != nil {
 		return nil, err
 	}

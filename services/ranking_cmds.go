@@ -37,9 +37,10 @@ func init() {
 			targetUser := user
 			if len(i.ApplicationCommandData().Options) > 0 {
 				userID := i.ApplicationCommandData().Options[0].Value.(string)
+				uUserID, _ := strconv.ParseUint(userID, 10, 64)
 
 				var err error
-				if targetUser, err = session.User(userID); err != nil {
+				if targetUser, err = discord.GetUser(uUserID); err != nil {
 					config.Logger.Errorw("failed to fetch discord user",
 						"error", err,
 					)

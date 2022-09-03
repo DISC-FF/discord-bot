@@ -30,7 +30,7 @@ func init() {
 		},
 	}
 
-	var handler = func(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	var handler = func(session *discordgo.Session, i *discordgo.InteractionCreate) {
 		switch i.ApplicationCommandData().Options[0].Name {
 		case "list":
 			var creators []database.ContentCreator
@@ -44,7 +44,7 @@ func init() {
 			for _, creator := range creators {
 				if ytChannel, err := getYTChannel(creator.YTChannelID); err == nil {
 					ytSubscribers := strconv.FormatUint(ytChannel.Statistics.SubscriberCount, 10)
-					if user, err := s.User(strconv.FormatUint(creator.UserID, 10)); err == nil {
+					if user, err := discord.GetUser(creator.UserID); err == nil {
 						options = append(options, discordgo.SelectMenuOption{
 							Label:       ytChannel.Snippet.Title + " (" + ytSubscribers + " subs)",
 							Value:       creator.YTChannelID,
@@ -64,7 +64,7 @@ func init() {
 				}
 			}
 
-			if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			if err := session.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 				Type: discordgo.InteractionResponseChannelMessageWithSource,
 				Data: &discordgo.InteractionResponseData{
 					Content: "Select a YouTube channel for more information:",
@@ -112,7 +112,7 @@ func init() {
 				return
 			}
 
-			if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			if err := session.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 				Type: discordgo.InteractionResponseChannelMessageWithSource,
 				Data: &discordgo.InteractionResponseData{
 					Flags: 1 << 6,
