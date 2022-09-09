@@ -13,7 +13,7 @@ var (
 	handlers []EventHandler
 
 	usersCache = ttlcache.New[uint64, *discordgo.User](
-		ttlcache.WithTTL[uint64, *discordgo.User](1*time.Hour),
+		ttlcache.WithTTL[uint64, *discordgo.User](3*time.Hour),
 		ttlcache.WithDisableTouchOnHit[uint64, *discordgo.User](),
 	)
 )
